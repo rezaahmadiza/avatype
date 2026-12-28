@@ -88,7 +88,7 @@ fn ui<R>(f: impl FnOnce(&mut Ui) -> R) -> Option<R> { UI.with(|u| u.try_borrow_m
 
 /// The language of the windows has changed.
 pub fn rename() {
-    if !OPEN.get().is_null() { unsafe { SetWindowTextW(OPEN.get(), wide(t!("AvaType - تنظیمات", "AvaType - Settings")).as_ptr()) }; }
+    if !OPEN.get().is_null() { unsafe { SetWindowTextW(OPEN.get(), wide(t!("آواتایپ - تنظیمات", "AvaType - Settings")).as_ptr()) }; }
 }
 
 /// Something the window shows has changed.
@@ -222,7 +222,7 @@ fn rows(u: &Ui) -> Vec<Row> {
         3 => [Text(t!("برای کپی، روی هر متن کلیک کنید. متن‌ها فقط در حافظه‌اند و با خروج از برنامه پاک می‌شوند.", "Click a text to copy it. Texts are kept in memory only and are gone when you exit."))].into_iter()
             .chain(s.history.iter().enumerate().map(|(i, t)| Recent(i, t.split_whitespace().collect::<Vec<_>>().join(" ")))).collect(),
         _ => vec![
-            Hero(tf!("AvaType نسخهٔ {VERSION}", "AvaType {VERSION}"), t!("تبدیل گفتار به متن", "Speech to text").into()),
+            Hero(tf!("آواتایپ نسخهٔ {VERSION}", "AvaType {VERSION}"), t!("تبدیل گفتار به متن", "Speech to text").into()),
             match &s.release {
                 _ if s.downloading => Button('\u{E896}', t!("در حال دانلود نسخهٔ جدید", "Downloading the new version").into(), t!("بعد از دانلود، برنامه دوباره باز می‌شود", "The program starts again after that").into(), t!("کمی صبر کنید", "Please wait").into(), Act::Cmd(0), false, false),
                 Some(v) => Button('\u{E896}', tf!("نسخهٔ {v} آماده است", "Version {v} is ready"), t!("تنظیمات و واژه‌نامه حفظ می‌شوند", "Your settings and word list are kept").into(), t!("به‌روزرسانی", "Update").into(), Act::Cmd(26), true, true),
@@ -250,7 +250,7 @@ impl Ui {
         let x = w - SIDE;
         c.shape(area(x, 0.0, SIDE, h), 0.0, 0.0, 1.0, |_, y| mix(t.side.0, t.side.1, y));
         c.button(w - 24.0 - 48.0, 24.0, 48.0);
-        c.text(self.fonts.strong, "AvaType", area(x + 16.0, 27.0, SIDE - 100.0, 22.0), 0xFFFFFF, 2);
+        c.text(self.fonts.strong, t!("آواتایپ", "AvaType"), area(x + 16.0, 27.0, SIDE - 100.0, 22.0), 0xFFFFFF, 2);
         c.text(self.fonts.small, t!("گفتار به متن", "Speech to text"), area(x + 16.0, 49.0, SIDE - 100.0, 20.0), 0xB4C1DA, 2);
         let page = self.page;
         let mut item = |y: f32, icon: char, name: &str, act: Act, on: bool| {
@@ -685,7 +685,7 @@ pub fn show(main: H) {
         let mut mi = MonitorInfo { size: size_of::<MonitorInfo>() as u32, monitor: at, work: at, flags: 0 };
         GetMonitorInfoW(MonitorFromRect(&at, 1), &mut mi);
         let k = mi.work;
-        let h = CreateWindowExW(EX, class.as_ptr(), wide(t!("AvaType - تنظیمات", "AvaType - Settings")).as_ptr(), STYLE, k.l, k.t, 100, 100, null_mut(), null_mut(), inst, null_mut());
+        let h = CreateWindowExW(EX, class.as_ptr(), wide(t!("آواتایپ - تنظیمات", "AvaType - Settings")).as_ptr(), STYLE, k.l, k.t, 100, 100, null_mut(), null_mut(), inst, null_mut());
         if h.is_null() { return }
         let dpi = GetDpiForWindow(h).max(96) as i32;
         let mut motion = 1i32;

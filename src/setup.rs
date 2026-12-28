@@ -130,7 +130,7 @@ pub fn install(quiet: bool) -> i32 {
         Check(t!("میانبر روی دسکتاپ", "Shortcut on the desktop"), desktop),
         Check(t!("اجرا هنگام روشن شدن ویندوز", "Start with Windows"), auto),
         Check(t!("اجرای برنامه بعد از نصب", "Start the program after installing"), true),
-        Link(&tf!("تهیه و برنامه‌نویسی: رضا احمدی  -", "Made by Reza Ahmadi  -"), SITE),
+        Credit,
     ], &[if update { t!("به‌روزرسانی", "Update") } else { t!("نصب", "Install") }, t!("انصراف", "Cancel")]);
     if answer != 1 { return 1 }
     match put(checks[0], checks[1]) {
