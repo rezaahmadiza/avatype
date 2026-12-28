@@ -52,6 +52,7 @@ const _: () = assert!(size_of::<KeyInput>() == 40);
     pub caption: *const u16, pub flags: u32, pub offset: u16, pub ext_offset: u16, pub ext: *const u16, pub data: isize,
     pub hook: H, pub template: *const u16, pub reserved: H, pub reserved2: u32, pub flags_ex: u32,
 }
+#[repr(C)] pub struct MouseTrack { pub size: u32, pub flags: u32, pub hwnd: H, pub time: u32 }
 /// NMLINK: the header and the parts used here.
 #[repr(C)] pub struct NotifyLink { pub from: H, pub id: usize, pub code: i32, pub mask: u32, pub index: i32, pub state: u32, pub state_mask: u32, pub item: [u16; 48], pub url: [u16; 2084] }
 #[repr(C)] pub struct WaveInCaps { pub mid: u16, pub pid: u16, pub version: u32, pub name: [u16; 32], pub formats: u32, pub channels: u16, pub reserved: u16 }
@@ -88,6 +89,12 @@ unsafe extern "system" {
     pub fn TranslateMessage(m: *const Msg) -> i32;
     pub fn AdjustWindowRectExForDpi(r: *mut Rect, style: u32, menu: i32, ex: u32, dpi: u32) -> i32;
     pub fn LoadImageW(i: H, n: *const u16, ty: u32, w: i32, h: i32, f: u32) -> H;
+    pub fn TrackMouseEvent(t: *mut MouseTrack) -> i32;
+    pub fn SetCursor(c: H) -> H;
+    pub fn ClientToScreen(h: H, p: *mut Point) -> i32;
+    pub fn ScreenToClient(h: H, p: *mut Point) -> i32;
+    pub fn SystemParametersInfoW(a: u32, n: u32, p: H, f: u32) -> i32;
+    pub fn AllowSetForegroundWindow(pid: u32) -> i32;
     pub fn RegisterWindowMessageW(s: *const u16) -> u32;
     pub fn OpenClipboard(h: H) -> i32;
     pub fn EmptyClipboard() -> i32;
@@ -125,6 +132,10 @@ unsafe extern "system" {
     pub fn SelectObject(dc: H, o: H) -> H;
     pub fn DeleteObject(o: H) -> i32;
     pub fn CreateRoundRectRgn(l: i32, t: i32, r: i32, b: i32, w: i32, h: i32) -> H;
+    pub fn BitBlt(d: H, x: i32, y: i32, w: i32, h: i32, s: H, sx: i32, sy: i32, op: u32) -> i32;
+    pub fn GdiFlush() -> i32;
+    pub fn IntersectClipRect(dc: H, l: i32, t: i32, r: i32, b: i32) -> i32;
+    pub fn SelectClipRgn(dc: H, r: H) -> i32;
     pub fn GetStockObject(i: i32) -> H;
     pub fn CreateSolidBrush(c: u32) -> H;
     pub fn CreateFontW(h: i32, w: i32, e: i32, o: i32, weight: i32, i: u32, u: u32, s: u32, cs: u32, op: u32, cp: u32, q: u32, pf: u32, face: *const u16) -> H;

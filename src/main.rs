@@ -10,6 +10,7 @@ mod live;
 mod media;
 mod ogg;
 mod panel;
+mod settings;
 mod setup;
 mod text;
 mod update;
@@ -35,11 +36,32 @@ const FLASH: usize = 2;
 const NOTE: usize = 3;
 const CHECK: usize = 4;
 const WM_TRAY: u32 = 0x8002;
+/// Sent by a second start of the program.
+const WM_SETTINGS: u32 = 0x8003;
 /// How many dictated texts the menu offers again.
 const HISTORY: usize = 15;
 /// Name, modifiers (1 alt, 2 ctrl, 4 shift), virtual key.
 const HOTKEYS: [(&str, u32, u32); 5] =
     [("Ctrl+Shift+Space", 6, 0x20), ("Ctrl+Alt+Space", 3, 0x20), ("Ctrl+Alt+V", 3, 0x56), ("F8", 0, 0x77), ("F9", 0, 0x78)];
+
+/// What the menu and the settings window show.
+#[derive(Clone)]
+struct State {
+    config: Config,
+    history: Vec<String>,
+    idle: bool,
+    /// Converting files, and how many.
+    file: bool,
+    files: usize,
+    release: Option<String>,
+    downloading: bool,
+    auto: bool,
+}
+fn state() -> Option<State> {
+    let auto = autostart();
+    app(|a| State { config: a.config.clone(), history: a.history.clone(), idle: a.idle(), file: a.look == Look::File, files: a.files,
+        release: a.release.as_ref().map(|r| r.version.clone()), downloading: a.downloading, auto })
+}
 
 struct App {
     hwnd: H,
@@ -152,6 +174,7 @@ impl App {
                 1 => format!("تبدیل فایل به متن: {}٪", done / 10),
                 n => format!("تبدیل فایل {} از {n}: {}٪", asr::FILE.load(Relaxed).max(1), done / 10),
             });
+            settings::refresh();
         } else {
             let target = audio::LEVEL.load(Relaxed) as f32 / 1000.0;
             self.level += (target - self.level) * 0.4;
@@ -187,6 +210,7 @@ impl App {
         }
         self.paint();
         self.show_button();
+        settings::refresh();
     }
 
     /// The click / hotkey.
@@ -376,8 +400,7 @@ fn pick_files(hwnd: H) -> Vec<PathBuf> {
 }
 
 fn menu(hwnd: H) {
-    let Some((c, history, file, idle, release, downloading)) = app(|a| (a.config.clone(), a.history.clone(), a.look == Look::File, a.idle(), a.release.clone(), a.downloading)) else { return };
-    let auto = autostart();
+    let Some(State { config: c, history, idle, file, release, downloading, auto, .. }) = state() else { return };
     let mics = audio::microphones();
     let cmd = unsafe {
         let (m, keys, recent, mic) = (CreatePopupMenu(), CreatePopupMenu(), CreatePopupMenu(), CreatePopupMenu());
@@ -386,6 +409,8 @@ fn menu(hwnd: H) {
         };
         let line = || AppendMenuW(m, 0x800, 0, null());
         let sub = |s: H, text: &str| AppendMenuW(m, 0x10, s as usize, wide(text).as_ptr());
+        add(m, 27, "تنظیمات...", false, true);
+        line();
         add(m, 1, "فارسی", c.lang == Lang::Fa, idle);
         add(m, 2, "English", c.lang == Lang::En, idle);
         line();
@@ -415,7 +440,7 @@ fn menu(hwnd: H) {
         line();
         match &release {
             _ if downloading => add(m, 24, "در حال دانلود نسخهٔ جدید...", false, false),
-            Some(r) => add(m, 26, &format!("به‌روزرسانی به نسخهٔ {}...", r.version), false, true),
+            Some(v) => add(m, 26, &format!("به‌روزرسانی به نسخهٔ {v}..."), false, true),
             None => add(m, 24, "بررسی به‌روزرسانی", false, true),
         }
         add(m, 25, "بررسی خودکار به‌روزرسانی", c.update, true);
@@ -432,6 +457,13 @@ fn menu(hwnd: H) {
         DestroyMenu(m); // and its submenus
         cmd as usize
     };
+    command(hwnd, cmd, &history, &mics);
+    settings::refresh();
+}
+
+/// Does what was chosen in the menu or the settings; `history` and `mics` as they were shown. False: it failed.
+fn command(hwnd: H, cmd: usize, history: &[String], mics: &[String]) -> bool {
+    let mut done = true;
     let change = |f: &dyn Fn(&mut Config)| { app(|a| { f(&mut a.config); a.save() }); };
     match cmd {
         // a dictation may have begun by hotkey while the menu was open: the recognizer takes a new language after it
@@ -443,7 +475,7 @@ fn menu(hwnd: H) {
                 a.save();
             });
         }
-        3 => if let Ok(exe) = std::env::current_exe() { set_autostart(!auto, &exe) },
+        3 => if let Ok(exe) = std::env::current_exe() { set_autostart(!autostart(), &exe) },
         4 => unsafe { DestroyWindow(hwnd); },
         5 => change(&|c| c.live = !c.live),
         6 => { let files = pick_files(hwnd); app(|a| a.convert(files)); }
@@ -457,8 +489,10 @@ fn menu(hwnd: H) {
         24 => { app(|a| { if a.idle() { a.note("در حال بررسی...") } a.check_update(true) }); }
         25 => change(&|c| c.update = !c.update),
         26 => offer_update(hwnd),
+        27 => settings::show(hwnd),
         100..200 => if let Some(t) = history.get(cmd - 100) {
             let ok = copy(hwnd, t);
+            done = ok;
             app(|a| if a.idle() { a.note(if ok { "کپی شد" } else { "کپی نشد" }) });
         },
         200.. => change(&|c| c.mic = if cmd == 200 { String::new() } else { mics[cmd - 201].clone() }),
@@ -467,12 +501,14 @@ fn menu(hwnd: H) {
                 change(&|c| c.hotkey = cmd - 10);
                 app(|a| a.tray(1));
             } else {
-                set_hotkey(hwnd, c.hotkey);
+                done = false;
+                app(|a| set_hotkey(hwnd, a.config.hotkey));
                 message(hwnd, &format!("کلید {} را برنامهٔ دیگری گرفته است. کلید دیگری انتخاب کنید.", HOTKEYS[cmd - 10].0));
             }
         }
         _ => {}
     }
+    done
 }
 
 fn hide_or_show() {
@@ -523,7 +559,8 @@ unsafe extern "system" fn wndproc(h: H, m: u32, w: usize, l: isize) -> isize {
             }
             0x0205 => menu(h), // right button up
             0x0233 => { let files = dropped(w as H); app(|a| a.convert(files)); } // WM_DROPFILES
-            WM_TRAY => match l as u32 { 0x0202 => hide_or_show(), 0x0405 => offer_update(h), // the notice clicked
+            WM_SETTINGS => settings::show(h),
+            WM_TRAY => match l as u32 { 0x0202 => { hide_or_show(); settings::refresh() } 0x0405 => offer_update(h), // the notice clicked
                 0x0205 => menu(h), _ => {} },
             0x0312 => { app(App::toggle); } // WM_HOTKEY
             0x0113 => { app(|a| match w {
@@ -557,6 +594,7 @@ unsafe extern "system" fn wndproc(h: H, m: u32, w: usize, l: isize) -> isize {
                             Ok(None) => { panel::show("به‌روزرسانی", &[panel::Item::Title("برنامه به‌روز است"), panel::Item::Text(&format!("آخرین نسخه ({}) را دارید.", about::VERSION))], &["بستن"]); }
                             Err(e) => message(h, &e),
                         }
+                        settings::refresh();
                         return 0;
                     }
                     Outcome::Downloading(p) => {
@@ -565,6 +603,7 @@ unsafe extern "system" fn wndproc(h: H, m: u32, w: usize, l: isize) -> isize {
                     }
                     Outcome::Downloaded(r) => {
                         app(|a| a.downloading = false);
+                        settings::refresh();
                         match r {
                             Ok(p) => { app(|a| { a.installer = Some(p); a.install_update() }); }
                             Err(e) => message(h, &e),
@@ -576,7 +615,7 @@ unsafe extern "system" fn wndproc(h: H, m: u32, w: usize, l: isize) -> isize {
                 app(|a| a.set(if matches!(o, Outcome::Nothing) { Look::Nothing } else { Look::Idle }));
                 match o {
                     Outcome::Error(e) => message(h, &e),
-                    Outcome::Typed(s) => { app(|a| { a.history.insert(0, s); a.history.truncate(HISTORY) }); }
+                    Outcome::Typed(s) => { app(|a| { a.history.insert(0, s); a.history.truncate(HISTORY) }); settings::refresh() }
                     Outcome::Files(saved, errors) => {
                         match &saved[..] {
                             [] => {}
@@ -649,7 +688,11 @@ fn main() {
     let input = args.iter().position(|a| a == "--input").and_then(|i| args.get(i + 1)).map(PathBuf::from);
     unsafe {
         CreateMutexW(null_mut(), 0, wide("Local\\VoiceTyper.single").as_ptr());
-        if GetLastError() == 183 { return } // already running
+        if GetLastError() == 183 { // already running: show its settings
+            AllowSetForegroundWindow(u32::MAX);
+            PostMessageW(FindWindowW(wide(TITLE).as_ptr(), wide(TITLE).as_ptr()), WM_SETTINGS, 0, 0);
+            return;
+        }
         SetProcessDpiAwarenessContext(-4);
 
         let mut config = Config::load();
