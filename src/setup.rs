@@ -155,7 +155,11 @@ pub fn uninstall(quiet: bool) -> i32 {
     let r = if exe.exists() { retry("فایل برنامه حذف نشد:", || std::fs::rename(&exe, &tmp).or_else(|_| std::fs::remove_file(&exe))) } else { Ok(()) };
     for f in ["LICENSE.txt", "VoiceTyper.new"] { let _ = std::fs::remove_file(dir.join(f)); }
     let _ = std::env::set_current_dir(std::env::temp_dir()); // or this process would hold the folder
-    let _ = std::fs::remove_dir(&dir); // only if nothing of the user's is in it
+    // only if nothing of the user's is in it; the copy that was closed may hold it a moment longer
+    for _ in 0..30 {
+        if std::fs::remove_dir(&dir).is_ok() || std::fs::read_dir(&dir).map_or(true, |mut d| d.next().is_some()) { break }
+        std::thread::sleep(Duration::from_millis(100));
+    }
     if settings {
         let d = crate::config::dir();
         for f in ["config.txt", "words.txt", "debug/last.wav", "debug/log.txt"] { let _ = std::fs::remove_file(d.join(f)); }
