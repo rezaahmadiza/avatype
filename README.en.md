@@ -63,7 +63,7 @@
 
 AvaType looks for a new version on GitHub once a day and installs it only if you agree. You can turn this off. No audio or text is sent. To remove the program: Windows Settings, Apps, AvaType.
 
-The program was called VoiceTyper up to 1.1.1; installed copies update themselves and keep their settings.
+The program was called VoiceTyper up to 1.1.1. If you have such a version, download and run the new installer once: it replaces the old one and keeps your settings.
 
 ## Build
 
