@@ -97,7 +97,7 @@ unsafe fn draw(i: &DrawItem, e: &Entry, px: &dyn Fn(i32) -> i32) {
         }
         // a mirrored menu (right-to-left) starts at the right and reads right-to-left by itself
         let mirrored = GetLayout(dc) & 1 != 0;
-        let persian = e.own.iter().any(|c| (0x600..0x700).contains(c));
+        let persian = e.own.iter().find(|&&c| c > 0xFF || (c as u8).is_ascii_alphabetic()).is_some_and(|c| (0x600..0x700).contains(c));
         SetBkMode(dc, 1);
         let text = |f: H, s: *const u16, mut a: Rect, color: u32, flags: u32| {
             let old = SelectObject(dc, f);

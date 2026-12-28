@@ -1,4 +1,5 @@
 //! The recognizer thread: owns the tinyasr model, turns queued audio into text, and types it.
+use crate::lang::{t, tf};
 use crate::live::{Gain, Live};
 use crate::text::{Formatter, Rules, Vocab, format, srt};
 use std::io::Write;
@@ -213,7 +214,7 @@ fn convert(m: &Models, lang: Lang, path: &Path, subtitles: bool, rules: Rules, v
     let pcm = crate::media::read(path, cancel)?;
     let (text, words) = transcribe(m, lang, pcm, vocab, true, Some(cancel))?;
     if cancel.load(Relaxed) { return Ok(None) }
-    if text.trim().is_empty() { return Err(format!("در این فایل گفتاری پیدا نشد.\n{}", path.display())) }
+    if text.trim().is_empty() { return Err(tf!("در این فایل گفتاری پیدا نشد.\n{}", "No speech was found in this file.\n{}", path.display())) }
     let text = format(text.trim(), rules, vocab).replace('\n', "\r\n");
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
     let documents = PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Documents");
@@ -234,7 +235,7 @@ fn convert(m: &Models, lang: Lang, path: &Path, subtitles: bool, rules: Rules, v
             }
         }
     }
-    Err(format!("فایل متن ذخیره نشد: {error}"))
+    Err(tf!("فایل متن ذخیره نشد: {error}", "The text file could not be saved: {error}"))
 }
 
 /// Collects one recording. None: aborted.
@@ -266,7 +267,7 @@ pub fn run(rx: Receiver<Msg>, debug: bool, type_text: impl Fn(&str), report: imp
                     FILE.store(i as u32 + 1, Relaxed);
                     let r = match &models {
                         Ok(m) => catch_unwind(AssertUnwindSafe(|| convert(m, lang, path, srt, rules, &vocab, &cancel)))
-                            .unwrap_or_else(|_| Err(format!("خطای داخلی در تشخیص گفتار\n{}", path.display()))),
+                            .unwrap_or_else(|_| Err(tf!("خطای داخلی در تشخیص گفتار\n{}", "Internal error in speech recognition\n{}", path.display()))),
                         Err(e) => Err(e.clone()),
                     };
                     match r {
@@ -282,7 +283,7 @@ pub fn run(rx: Receiver<Msg>, debug: bool, type_text: impl Fn(&str), report: imp
                 let (mut ended, mut audio) = (false, debug.then(Vec::new));
                 let r = match &models {
                     Ok(m) => catch_unwind(AssertUnwindSafe(|| listen(m, lang, (rules, &vocab), &rx, &mut ended, &mut audio, &type_text, &|s| report(Outcome::Heard(s)))))
-                        .unwrap_or_else(|_| Err("خطای داخلی در تشخیص گفتار".into())),
+                        .unwrap_or_else(|_| Err(t!("خطای داخلی در تشخیص گفتار", "Internal error in speech recognition").into())),
                     Err(e) => Err(e.clone()),
                 };
                 while !ended { ended = !matches!(rx.recv(), Ok(Msg::Audio(_))) } // after an error, skip the rest
@@ -299,7 +300,7 @@ pub fn run(rx: Receiver<Msg>, debug: bool, type_text: impl Fn(&str), report: imp
                 let (debug, secs, t) = (debug.then(|| pcm.clone()), pcm.len() as f32 / 16000.0, Instant::now());
                 let r = match &models {
                     Ok(m) => catch_unwind(AssertUnwindSafe(|| transcribe(m, lang, pcm, &vocab, false, None).map(|r| r.0)))
-                        .unwrap_or_else(|_| Err("خطای داخلی در تشخیص گفتار".into())),
+                        .unwrap_or_else(|_| Err(t!("خطای داخلی در تشخیص گفتار", "Internal error in speech recognition").into())),
                     Err(e) => Err(e.clone()),
                 };
                 if let Some(pcm) = debug { crate::save_debug(&pcm, &format!("{lang:?}, audio {secs:.1}s, decode {:.2?}: {r:?}", t.elapsed())) }

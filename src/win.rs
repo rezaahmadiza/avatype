@@ -129,6 +129,8 @@ unsafe extern "system" {
     pub fn InvalidateRect(h: H, r: *const Rect, erase: i32) -> i32;
     pub fn BeginPaint(h: H, p: *mut PaintStruct) -> H;
     pub fn EndPaint(h: H, p: *const PaintStruct) -> i32;
+    pub fn SetWindowTextW(h: H, s: *const u16) -> i32;
+    pub fn GetKeyboardLayoutList(n: i32, l: *mut usize) -> i32;
     pub fn GetClientRect(h: H, r: *mut Rect) -> i32;
     pub fn FillRect(dc: H, r: *const Rect, b: H) -> i32;
     pub fn DrawTextW(dc: H, t: *const u16, n: i32, r: *mut Rect, f: u32) -> i32;
@@ -165,6 +167,8 @@ unsafe extern "system" {
     pub fn GetModuleHandleW(n: *const u16) -> H;
     pub fn GetProcAddress(m: H, n: *const u8) -> *const c_void;
     pub fn CreateMutexW(a: H, own: i32, name: *const u16) -> H;
+    pub fn GetUserDefaultUILanguage() -> u16;
+    pub fn GetUserGeoID(class: i32) -> i32;
     pub fn GetLastError() -> u32;
     pub fn CreateEventW(a: H, manual: i32, init: i32, name: *const u16) -> H;
     pub fn WaitForSingleObject(h: H, ms: u32) -> u32;

@@ -1,4 +1,5 @@
 //! Microphone capture (16 kHz mono), or a WAV file played as if it were the microphone (`--input`).
+use crate::lang::tf;
 use crate::{asr::Msg, win::*};
 use std::path::Path;
 use std::ptr::null_mut;
@@ -45,7 +46,7 @@ pub fn record(mic: &str, stop: &AtomicBool, tx: &Sender<Msg>) -> Result<(), Stri
         };
         if r != 0 {
             CloseHandle(ev);
-            return Err(format!("میکروفون باز نشد (کد {r}).\n\nاتصال میکروفون و دسترسی آن را بررسی کنید:\nSettings > Privacy & security > Microphone"));
+            return Err(tf!("میکروفون باز نشد (کد {r}).\n\nاتصال میکروفون و دسترسی آن را بررسی کنید:\nSettings > Privacy & security > Microphone", "The microphone could not be opened (code {r}).\n\nCheck that it is connected and allowed:\nSettings > Privacy & security > Microphone"));
         }
         let mut data = vec![0i16; BUF * COUNT];
         let base = data.as_mut_ptr();
@@ -84,7 +85,7 @@ pub fn record(mic: &str, stop: &AtomicBool, tx: &Sender<Msg>) -> Result<(), Stri
         waveInClose(h);
         CloseHandle(ev);
         LEVEL.store(0, Relaxed);
-        if started != 0 { return Err(format!("ضبط صدا شروع نشد (کد {started}).")) }
+        if started != 0 { return Err(tf!("ضبط صدا شروع نشد (کد {started}).", "Recording could not start (code {started}).")) }
     }
     Ok(())
 }

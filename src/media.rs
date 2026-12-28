@@ -1,4 +1,5 @@
 //! Reads any audio or video file Windows can play (Media Foundation) as 16 kHz mono.
+use crate::lang::{t, tf};
 use crate::win::{*, Com, call};
 use std::ffi::c_void;
 use std::io::Read;
@@ -24,7 +25,7 @@ fn func(dll: &str, name: &std::ffi::CStr) -> Result<*const c_void, String> {
         let m = LoadLibraryExW(wide(dll).as_ptr(), null_mut(), 0x800); // system folder only
         if m.is_null() { null() } else { GetProcAddress(m, name.as_ptr().cast()) }
     };
-    if p.is_null() { Err("بخش Media Foundation ویندوز نصب نیست (Media Feature Pack).".into()) } else { Ok(p) }
+    if p.is_null() { Err(t!("بخش Media Foundation ویندوز نصب نیست (Media Feature Pack).", "Windows is missing Media Foundation (Media Feature Pack).").into()) } else { Ok(p) }
 }
 
 pub fn read(path: &Path, cancel: &AtomicBool) -> Result<Vec<f32>, String> {
@@ -42,7 +43,7 @@ pub fn read(path: &Path, cancel: &AtomicBool) -> Result<Vec<f32>, String> {
 
 /// `name`: the file to speak of in errors.
 fn decode(path: &Path, name: &Path, cancel: &AtomicBool) -> Result<Vec<f32>, String> {
-    let ok = |hr: i32| if hr < 0 { Err(format!("ویندوز نتوانست صدای این فایل را بخواند (کد {hr:08X}).\n{}", name.display())) } else { Ok(()) };
+    let ok = |hr: i32| if hr < 0 { Err(tf!("ویندوز نتوانست صدای این فایل را بخواند (کد {hr:08X}).\n{}", "Windows could not read the sound of this file (code {hr:08X}).\n{}", name.display())) } else { Ok(()) };
     unsafe {
         CoInitializeEx(null_mut(), 0);
         let startup: unsafe extern "system" fn(u32, u32) -> i32 = std::mem::transmute(func("mfplat.dll", c"MFStartup")?);

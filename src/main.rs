@@ -7,6 +7,7 @@ mod bubble;
 mod config;
 mod draw;
 mod font;
+mod lang;
 mod live;
 mod media;
 mod menu;
@@ -21,6 +22,7 @@ mod win;
 use asr::{Lang, Msg as Asr, Outcome};
 use bubble::Bubble;
 use config::Config;
+use lang::{t, tf};
 use draw::Look;
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -140,7 +142,7 @@ impl App {
         unsafe {
             let mut d: NotifyIcon = std::mem::zeroed();
             (d.size, d.hwnd, d.id, d.flags, d.info_flags) = (size_of::<NotifyIcon>() as u32, self.hwnd, 1, 0x10, 1);
-            for (a, b) in d.info.iter_mut().zip(format!("نسخهٔ {version} آماده است. برای به‌روزرسانی کلیک کنید.").encode_utf16().take(255)) { *a = b }
+            for (a, b) in d.info.iter_mut().zip(tf!("نسخهٔ {version} آماده است. برای به‌روزرسانی کلیک کنید.", "Version {version} is ready. Click to update.").encode_utf16().take(255)) { *a = b }
             for (a, b) in d.info_title.iter_mut().zip(TITLE.encode_utf16()) { *a = b }
             Shell_NotifyIconW(1, &d);
         }
@@ -173,8 +175,8 @@ impl App {
             let done = asr::PROGRESS.load(Relaxed);
             self.level = done as f32 / 1000.0;
             self.bubble.show(self.hwnd, &match self.files {
-                1 => format!("تبدیل فایل به متن: {}٪", done / 10),
-                n => format!("تبدیل فایل {} از {n}: {}٪", asr::FILE.load(Relaxed).max(1), done / 10),
+                1 => tf!("تبدیل فایل به متن: {}٪", "Turning the file into text: {}%", done / 10),
+                n => tf!("تبدیل فایل {} از {n}: {}٪", "File {} of {n}: {}%", asr::FILE.load(Relaxed).max(1), done / 10),
             });
             settings::refresh();
         } else {
@@ -275,11 +277,11 @@ fn report(hwnd: usize, o: Outcome) {
 
 fn message(hwnd: H, text: &str) {
     if !panel::busy() {
-        panel::show(TITLE, &[panel::Item::Title(TITLE), panel::Item::Text(&panel::breakable(text))], &["بستن"]);
+        panel::show(TITLE, &[panel::Item::Title(TITLE), panel::Item::Text(&panel::breakable(text))], &[t!("بستن", "Close")]);
         return;
     }
-    // warning icon, topmost, right-to-left
-    unsafe { MessageBoxW(hwnd, wide(text).as_ptr(), wide(TITLE).as_ptr(), 0x0014_0030 | 0x0008_0000) };
+    // warning icon, topmost, right-to-left for Persian
+    unsafe { MessageBoxW(hwnd, wide(text).as_ptr(), wide(TITLE).as_ptr(), 0x0004_0030 | if lang::english() { 0 } else { 0x0018_0000 }) };
 }
 
 fn set_hotkey(hwnd: H, k: usize) -> bool {
@@ -360,7 +362,7 @@ fn edit_words() {
     let p = asr::vocab_path();
     if !p.exists() {
         let _ = std::fs::create_dir_all(config::dir());
-        let _ = std::fs::write(&p, "# واژه‌نامهٔ AvaType. بعد از ذخیره، از ضبط بعدی اعمال می‌شود.\r\n#\r\n# هر خط یک اسم یا اصطلاح، تا بهتر تشخیص داده شود (تا ۶۴ خط):\r\n# پاستور\r\n#\r\n# یا یک جایگزینی، برای چیزی که همیشه اشتباه نوشته می‌شود:\r\n# کلود کد => Claude Code\r\n\r\n");
+        let _ = std::fs::write(&p, t!("# واژه‌نامهٔ AvaType. بعد از ذخیره، از ضبط بعدی اعمال می‌شود.\r\n#\r\n# هر خط یک اسم یا اصطلاح، تا بهتر تشخیص داده شود (تا ۶۴ خط):\r\n# پاستور\r\n#\r\n# یا یک جایگزینی، برای چیزی که همیشه اشتباه نوشته می‌شود:\r\n# کلود کد => Claude Code\r\n\r\n", "# The word list of AvaType. After saving, it is used from the next recording.\r\n#\r\n# One name or term per line, to be recognized better (up to 64 lines):\r\n# AvaType\r\n#\r\n# Or a replacement, for what is always written wrong:\r\n# cloud code => Claude Code\r\n\r\n"));
     }
     unsafe { ShellExecuteW(null_mut(), null(), wide("notepad.exe").as_ptr(), wide(&format!("\"{}\"", p.display())).as_ptr(), null(), 1) };
 }
@@ -368,11 +370,11 @@ fn edit_words() {
 /// Offers the new version.
 fn offer_update(hwnd: H) {
     let Some(r) = app(|a| a.release.clone().filter(|_| !a.downloading)).flatten() else { return };
-    let (answer, _) = panel::show("به‌روزرسانی", &[
-        panel::Item::Title(&format!("نسخهٔ {} آماده است", r.version)),
-        panel::Item::Text(&format!("نسخهٔ فعلی شما {} است. نسخهٔ جدید دانلود و نصب می‌شود و برنامه دوباره باز می‌شود. تنظیمات و واژه‌نامه حفظ می‌شوند.", about::VERSION)),
-        panel::Item::Link("تغییرات این نسخه:", &format!("{}/releases/tag/v{}", update::PROJECT, r.version)),
-    ], &["به‌روزرسانی", "بعداً"]);
+    let (answer, _) = panel::show(t!("به‌روزرسانی", "Update"), &[
+        panel::Item::Title(&tf!("نسخهٔ {} آماده است", "Version {} is ready", r.version)),
+        panel::Item::Text(&tf!("نسخهٔ فعلی شما {} است. نسخهٔ جدید دانلود و نصب می‌شود و برنامه دوباره باز می‌شود. تنظیمات و واژه‌نامه حفظ می‌شوند.", "You have version {}. The new version is downloaded and installed, and the program starts again. Your settings and word list are kept.", about::VERSION)),
+        panel::Item::Link(t!("تغییرات این نسخه:", "What is new:"), &format!("{}/releases/tag/v{}", update::PROJECT, r.version)),
+    ], &[t!("به‌روزرسانی", "Update"), t!("بعداً", "Later")]);
     if answer != 1 { return }
     app(|a| a.downloading = true);
     let h = hwnd as usize;
@@ -385,7 +387,7 @@ fn offer_update(hwnd: H) {
 /// Asks for audio files.
 fn pick_files(hwnd: H) -> Vec<PathBuf> {
     let filter = wide("Audio / Video\0*.mp3;*.m4a;*.aac;*.wav;*.wma;*.flac;*.ogg;*.oga;*.opus;*.amr;*.3gp;*.mp4;*.mov;*.mkv;*.webm;*.wmv;*.avi\0All files\0*.*\0");
-    let caption = wide("انتخاب فایل صوتی");
+    let caption = wide(t!("انتخاب فایل صوتی", "Choose audio files"));
     let mut file = vec![0u16; 65536];
     unsafe {
         let mut o: OpenFileName = std::mem::zeroed();
@@ -412,50 +414,54 @@ fn menu(hwnd: H) {
     let cmd = unsafe {
         let (m, keys, recent, mic) = (menu::new(), menu::new(), menu::new(), menu::new());
         let (add, line, sub) = (menu::add, || menu::line(m), |s: H, text: &str| menu::sub(m, s, text));
-        add(m, 27, "تنظیمات...", false, true);
+        add(m, 27, t!("تنظیمات...", "Settings..."), false, true);
         line();
         add(m, 1, "فارسی", c.lang == Lang::Fa, idle);
         add(m, 2, "English", c.lang == Lang::En, idle);
         line();
-        add(m, 5, "تایپ همزمان با حرف زدن (Realtime)", c.live, idle);
-        add(m, 8, "فرمان‌های صوتی (نقطه، ویرگول، خط بعد)", c.rules.commands, idle);
-        add(m, 9, "اصلاح خودکار (نیم‌فاصله، عددها)", c.rules.fix, idle);
-        add(m, 20, "واژه‌نامه...", false, true);
+        add(m, 5, t!("تایپ همزمان با حرف زدن (Realtime)", "Type while I speak (real time)"), c.live, idle);
+        add(m, 8, t!("فرمان‌های صوتی (نقطه، ویرگول، خط بعد)", "Voice commands (comma, full stop, new line)"), c.rules.commands, idle);
+        add(m, 9, t!("اصلاح خودکار (نیم‌فاصله، عددها)", "Automatic corrections (Persian text)"), c.rules.fix, idle);
+        add(m, 20, t!("واژه‌نامه...", "Word list..."), false, true);
         line();
-        if file { add(m, 7, "لغو تبدیل فایل", false, true) } else { add(m, 6, "تبدیل فایل صوتی به متن...", false, idle) }
-        add(m, 21, "زیرنویس (SRT) هم برای فایل‌ها بساز", c.srt, idle);
+        if file { add(m, 7, t!("لغو تبدیل فایل", "Cancel the file"), false, true) } else { add(m, 6, t!("تبدیل فایل صوتی به متن...", "Audio file to text..."), false, idle) }
+        add(m, 21, t!("زیرنویس (SRT) هم برای فایل‌ها بساز", "Also make subtitles (SRT) of files"), c.srt, idle);
         line();
         for (i, t) in history.iter().enumerate() {
             let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
             let short: String = t.chars().take(60).collect();
             add(recent, 100 + i, &if short.len() < t.len() { format!("{short}...") } else { short }, false, true);
         }
-        if history.is_empty() { add(recent, 0, "هنوز متنی نیست", false, false) }
-        sub(recent, "متن‌های اخیر (کلیک = کپی)");
-        add(mic, 200, "پیش‌فرض ویندوز", !mics.contains(&c.mic), idle);
+        if history.is_empty() { add(recent, 0, t!("هنوز متنی نیست", "No text yet"), false, false) }
+        sub(recent, t!("متن‌های اخیر (کلیک = کپی)", "Recent texts (click to copy)"));
+        add(mic, 200, t!("پیش‌فرض ویندوز", "Windows default"), !mics.contains(&c.mic), idle);
         for (i, name) in mics.iter().enumerate() { add(mic, 201 + i, name, *name == c.mic, idle) }
-        sub(mic, "میکروفون");
+        sub(mic, t!("میکروفون", "Microphone"));
         for (i, k) in HOTKEYS.iter().enumerate() { add(keys, 10 + i, k.0, i == c.hotkey, true) }
-        sub(keys, "کلید میانبر");
+        sub(keys, t!("کلید میانبر", "Shortcut"));
+        let ui = menu::new();
+        add(ui, 28, "فارسی", !c.english, true);
+        add(ui, 29, "English", c.english, true);
+        sub(ui, if c.english { "Interface language (زبان برنامه)" } else { "زبان برنامه (Language)" });
         line();
-        add(m, 22, "پنهان کردن دکمه", c.hidden, true);
-        add(m, 3, "اجرا هنگام روشن شدن ویندوز", auto, true);
+        add(m, 22, t!("پنهان کردن دکمه", "Hide the button"), c.hidden, true);
+        add(m, 3, t!("اجرا هنگام روشن شدن ویندوز", "Start with Windows"), auto, true);
         line();
         match &release {
-            _ if downloading => add(m, 24, "در حال دانلود نسخهٔ جدید...", false, false),
-            Some(v) => add(m, 26, &format!("به‌روزرسانی به نسخهٔ {v}..."), false, true),
-            None => add(m, 24, "بررسی به‌روزرسانی", false, true),
+            _ if downloading => add(m, 24, t!("در حال دانلود نسخهٔ جدید...", "Downloading the new version..."), false, false),
+            Some(v) => add(m, 26, &tf!("به‌روزرسانی به نسخهٔ {v}...", "Update to version {v}..."), false, true),
+            None => add(m, 24, t!("بررسی به‌روزرسانی", "Check for updates"), false, true),
         }
-        add(m, 25, "بررسی خودکار به‌روزرسانی", c.update, true);
+        add(m, 25, t!("بررسی خودکار به‌روزرسانی", "Check for updates automatically"), c.update, true);
         line();
-        add(m, 23, "درباره من", false, true);
-        add(m, 4, "خروج", false, true);
+        add(m, 23, t!("درباره من", "About"), false, true);
+        add(m, 4, t!("خروج", "Exit"), false, true);
         let mut p = Point::default();
         GetCursorPos(&mut p);
         // a menu needs the focus to close properly: borrow it, then hand it back to the user's text field
         let before = GetForegroundWindow();
         SetForegroundWindow(hwnd);
-        let cmd = menu::track(m, 0x8000, p, hwnd); // right-to-left
+        let cmd = menu::track(m, if c.english { 0 } else { 0x8000 }, p, hwnd); // mirrored for right-to-left
         if !before.is_null() { SetForegroundWindow(before); }
         cmd
     };
@@ -488,14 +494,19 @@ fn command(hwnd: H, cmd: usize, history: &[String], mics: &[String]) -> bool {
         21 => change(&|c| c.srt = !c.srt),
         22 => hide_or_show(),
         23 => about::about(),
-        24 => { app(|a| { if a.idle() { a.note("در حال بررسی...") } a.check_update(true) }); }
+        24 => { app(|a| { if a.idle() { a.note(t!("در حال بررسی...", "Checking...")) } a.check_update(true) }); }
         25 => change(&|c| c.update = !c.update),
         26 => offer_update(hwnd),
         27 => settings::show(hwnd),
+        28 | 29 => {
+            lang::set(cmd == 29);
+            change(&|c| c.english = cmd == 29);
+            settings::rename();
+        }
         100..200 => if let Some(t) = history.get(cmd - 100) {
             let ok = copy(hwnd, t);
             done = ok;
-            app(|a| if a.idle() { a.note(if ok { "کپی شد" } else { "کپی نشد" }) });
+            app(|a| if a.idle() { a.note(if ok { t!("کپی شد", "Copied") } else { t!("کپی نشد", "Not copied") }) });
         },
         200.. => change(&|c| c.mic = if cmd == 200 { String::new() } else { mics[cmd - 201].clone() }),
         10..20 => {
@@ -505,7 +516,7 @@ fn command(hwnd: H, cmd: usize, history: &[String], mics: &[String]) -> bool {
             } else {
                 done = false;
                 app(|a| set_hotkey(hwnd, a.config.hotkey));
-                message(hwnd, &format!("کلید {} را برنامهٔ دیگری گرفته است. کلید دیگری انتخاب کنید.", HOTKEYS[cmd - 10].0));
+                message(hwnd, &tf!("کلید {} را برنامهٔ دیگری گرفته است. کلید دیگری انتخاب کنید.", "Another program uses {}. Choose another shortcut.", HOTKEYS[cmd - 10].0));
             }
         }
         _ => {}
@@ -594,14 +605,14 @@ unsafe extern "system" fn wndproc(h: H, m: u32, w: usize, l: isize) -> isize {
                                 if asked { offer_update(h) } else { app(|a| a.announce(&v)); }
                             }
                             _ if !asked => {}
-                            Ok(None) => { panel::show("به‌روزرسانی", &[panel::Item::Title("برنامه به‌روز است"), panel::Item::Text(&format!("آخرین نسخه ({}) را دارید.", about::VERSION))], &["بستن"]); }
+                            Ok(None) => { panel::show(t!("به‌روزرسانی", "Update"), &[panel::Item::Title(t!("برنامه به‌روز است", "You are up to date")), panel::Item::Text(&tf!("آخرین نسخه ({}) را دارید.", "You have the latest version ({}).", about::VERSION))], &[t!("بستن", "Close")]); }
                             Err(e) => message(h, &e),
                         }
                         settings::refresh();
                         return 0;
                     }
                     Outcome::Downloading(p) => {
-                        app(|a| if a.idle() { a.note(&format!("دانلود نسخهٔ جدید: {p}٪")) });
+                        app(|a| if a.idle() { a.note(&tf!("دانلود نسخهٔ جدید: {p}٪", "Downloading the new version: {p}%")) });
                         return 0;
                     }
                     Outcome::Downloaded(r) => {
@@ -679,6 +690,7 @@ fn main() {
         return;
     }
     let has = |s: &str| args.iter().any(|a| a == s);
+    let _ = Config::load(); // for the language of the installer's windows
     if has("--update") {
         unsafe { SetProcessDpiAwarenessContext(-4) };
         std::process::exit(setup::update());
@@ -716,7 +728,7 @@ fn main() {
         });
         // layered, topmost, tool window (no taskbar button), never activated, takes dropped files
         let hwnd = CreateWindowExW(0x0808_0098, class.as_ptr(), class.as_ptr(), 0x8000_0000, x, y, 64, 64, null_mut(), null_mut(), null_mut(), null_mut());
-        if hwnd.is_null() { return message(null_mut(), "پنجرهٔ برنامه ساخته نشد.") }
+        if hwnd.is_null() { return message(null_mut(), t!("پنجرهٔ برنامه ساخته نشد.", "The program's window could not be created.")) }
 
         let (tx, rx) = channel();
         let h = hwnd as usize;
@@ -730,7 +742,7 @@ fn main() {
         update::clean();
         SetTimer(hwnd, CHECK, 20_000, null_mut());
         if !set_hotkey(hwnd, hotkey) {
-            message(hwnd, &format!("کلید {} را برنامهٔ دیگری گرفته است. با راست‌کلیک روی دکمه، کلید دیگری انتخاب کنید.", HOTKEYS[hotkey].0));
+            message(hwnd, &tf!("کلید {} را برنامهٔ دیگری گرفته است. با راست‌کلیک روی دکمه، کلید دیگری انتخاب کنید.", "Another program uses {}. Right-click the button to choose another shortcut.", HOTKEYS[hotkey].0));
         }
         let mut msg: Msg = std::mem::zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 { DispatchMessageW(&msg); }

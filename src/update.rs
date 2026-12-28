@@ -1,5 +1,6 @@
 //! Updates from the GitHub releases of the project. Each release carries `latest.txt` (`version=` and `sha256=` of its
 //! installer), so a check is one small download and needs no API.
+use crate::lang::{t, tf};
 use crate::win::*;
 use std::path::PathBuf;
 use std::ptr::{null, null_mut};
@@ -21,7 +22,7 @@ fn parse(s: &str) -> Option<Release> {
 /// A release newer than this program, if there is one.
 pub fn check() -> Result<Option<Release>, String> {
     let b = get(&format!("{PROJECT}/releases/latest/download/latest.txt"), 10_000, &|_| {})?;
-    let r = parse(&String::from_utf8_lossy(&b)).ok_or("پاسخ سرور قابل خواندن نبود.")?;
+    let r = parse(&String::from_utf8_lossy(&b)).ok_or(t!("پاسخ سرور قابل خواندن نبود.", "The server's answer could not be read."))?;
     Ok(newer(&r.version, crate::about::VERSION).then_some(r))
 }
 
@@ -33,7 +34,7 @@ pub fn clean() { for f in [file(), file().with_file_name("VoiceTyper-Setup.exe")
 /// Downloads the installer and makes sure it is the one that was published. `progress`: percent.
 pub fn download(r: &Release, progress: &dyn Fn(u32)) -> Result<PathBuf, String> {
     let b = get(&format!("{PROJECT}/releases/download/v{}/AvaType-Setup.exe", r.version), 500_000_000, progress)?;
-    if sha256(&b) != r.sha256 { return Err("فایل دانلودشده سالم نبود. دوباره امتحان کنید.".into()) }
+    if sha256(&b) != r.sha256 { return Err(t!("فایل دانلودشده سالم نبود. دوباره امتحان کنید.", "The downloaded file was damaged. Please try again.").into()) }
     std::fs::write(file(), b).map_err(|e| e.to_string())?;
     Ok(file())
 }
@@ -52,7 +53,7 @@ impl Drop for Handle { fn drop(&mut self) { if !self.0.is_null() { unsafe { WinH
 fn get(url: &str, max: usize, progress: &dyn Fn(u32)) -> Result<Vec<u8>, String> {
     let (host, path) = url.strip_prefix("https://").and_then(|u| u.split_once('/')).ok_or("bad address")?;
     unsafe {
-        let fail = || format!("ارتباط با گیت‌هاب برقرار نشد (کد {}).\nاینترنت یا فیلترشکن را بررسی کنید.", GetLastError());
+        let fail = || tf!("ارتباط با گیت‌هاب برقرار نشد (کد {}).\nاینترنت یا فیلترشکن را بررسی کنید.", "GitHub could not be reached (code {}).\nCheck your internet connection or VPN.", GetLastError());
         let some = |h: H| if h.is_null() { Err(fail()) } else { Ok(Handle(h)) };
         let s = some(WinHttpOpen(wide("AvaType").as_ptr(), 4, null(), null(), 0))?; // the proxy of Windows
         WinHttpSetTimeouts(s.0, 15000, 15000, 30000, 30000);
@@ -65,7 +66,7 @@ fn get(url: &str, max: usize, progress: &dyn Fn(u32)) -> Result<Vec<u8>, String>
         };
         match number(19) {
             Some(200) => {}
-            code => return Err(format!("گیت‌هاب پاسخ درستی نداد (کد {}).", code.unwrap_or(0))),
+            code => return Err(tf!("گیت‌هاب پاسخ درستی نداد (کد {}).", "GitHub gave an unexpected answer (code {}).", code.unwrap_or(0))),
         }
         let total = number(5).map(|n| n as usize);
         let (mut out, mut buf, mut last) = (Vec::new(), vec![0u8; 1 << 16], u32::MAX);
@@ -80,7 +81,7 @@ fn get(url: &str, max: usize, progress: &dyn Fn(u32)) -> Result<Vec<u8>, String>
                 if p != last { last = p; progress(p) }
             }
         }
-        if total.is_some_and(|t| t != out.len()) { return Err("دانلود ناقص ماند. دوباره امتحان کنید.".into()) }
+        if total.is_some_and(|t| t != out.len()) { return Err(t!("دانلود ناقص ماند. دوباره امتحان کنید.", "The download was cut short. Please try again.").into()) }
         Ok(out)
     }
 }

@@ -18,10 +18,12 @@ pub struct Config {
     pub hidden: bool,
     /// Name of the microphone; empty: the Windows default.
     pub mic: String,
+    /// The windows are in English.
+    pub english: bool,
 }
 impl Default for Config {
     fn default() -> Config {
-        Config { lang: Lang::Fa, hotkey: 0, at: None, live: false, rules: Rules { commands: true, fix: true }, srt: false, update: true, hidden: false, mic: String::new() }
+        Config { lang: Lang::Fa, hotkey: 0, at: None, live: false, rules: Rules { commands: true, fix: true }, srt: false, update: true, hidden: false, mic: String::new(), english: false }
     }
 }
 
@@ -39,7 +41,19 @@ pub fn adopt() {
 }
 
 impl Config {
-    pub fn load() -> Config { Config::parse(&std::fs::read_to_string(dir().join("config.txt")).unwrap_or_default()) }
+    /// Also sets the language of the windows.
+    pub fn load() -> Config {
+        let old = dir().with_file_name(crate::setup::OLD); // not taken over yet: the installer asks too
+        let c = match [dir(), old].iter().find_map(|d| std::fs::read_to_string(d.join("config.txt")).ok()) {
+            Some(s) => Config::parse(&s),
+            None => {
+                let english = crate::lang::guess_english();
+                Config { english, lang: if english { Lang::En } else { Lang::Fa }, ..Config::default() }
+            }
+        };
+        crate::lang::set(c.english);
+        c
+    }
 
     pub fn save(&self) {
         let _ = std::fs::create_dir_all(dir());
@@ -72,6 +86,7 @@ impl Config {
                 "srt" => c.srt = on,
                 "update" => c.update = on,
                 "hidden" => c.hidden = on,
+                "ui" => c.english = v == "en",
                 "mic" => c.mic = v.into(),
                 _ => {}
             }
@@ -82,8 +97,8 @@ impl Config {
 
     fn text(&self) -> String {
         let at = self.at.map_or(String::new(), |(x, y)| format!("x={x}\ny={y}\n"));
-        format!("lang={}\nhotkey={}\n{at}live={}\ncommands={}\nfix={}\nsrt={}\nupdate={}\nhidden={}\nmic={}\n", self.lang.code(), self.hotkey,
-            self.live as i32, self.rules.commands as i32, self.rules.fix as i32, self.srt as i32, self.update as i32, self.hidden as i32, self.mic)
+        format!("lang={}\nhotkey={}\n{at}live={}\ncommands={}\nfix={}\nsrt={}\nupdate={}\nhidden={}\nui={}\nmic={}\n", self.lang.code(), self.hotkey,
+            self.live as i32, self.rules.commands as i32, self.rules.fix as i32, self.srt as i32, self.update as i32, self.hidden as i32, if self.english { "en" } else { "fa" }, self.mic)
     }
 }
 
@@ -92,7 +107,7 @@ mod tests {
     use super::*;
     #[test]
     fn round_trip_and_old_format() {
-        let c = Config { lang: Lang::En, hotkey: 3, at: Some((-5, 70)), live: true, rules: Rules { commands: false, fix: true }, srt: true, update: false, hidden: true, mic: "Mic (USB=2)".into() };
+        let c = Config { lang: Lang::En, hotkey: 3, at: Some((-5, 70)), live: true, rules: Rules { commands: false, fix: true }, srt: true, update: false, hidden: true, mic: "Mic (USB=2)".into(), english: true };
         assert_eq!(Config::parse(&c.text()), c);
         assert_eq!(Config::parse(""), Config::default());
         assert_eq!(Config::parse("en 2 10 20 1"), Config { lang: Lang::En, hotkey: 2, at: Some((10, 20)), live: true, ..Config::default() });

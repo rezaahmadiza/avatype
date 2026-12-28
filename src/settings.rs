@@ -1,17 +1,18 @@
 //! The settings window: a drawn window with pages of cards. What a card does is a command of the right-click menu, so
 //! both always act the same.
-use crate::about::{AUTHOR, SITE, VERSION};
+use crate::about::VERSION;
 use crate::asr::{FILE, Lang, PROGRESS};
 use crate::draw::{self, Look};
 use crate::win::*;
-use crate::{HOTKEYS, State, menu};
+use crate::{HOTKEYS, State, lang::{self, t, tf}, menu};
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 
-const PAGES: [(char, &str); 5] =
-    [('\u{E713}', "عمومی"), ('\u{E720}', "تایپ صوتی"), ('\u{E8D6}', "فایل صوتی"), ('\u{E81C}', "متن‌های اخیر"), ('\u{E946}', "درباره و به‌روزرسانی")];
+fn pages() -> [(char, &'static str); 5] {
+    [('\u{E713}', t!("عمومی", "General")), ('\u{E720}', t!("تایپ صوتی", "Dictation")), ('\u{E8D6}', t!("فایل صوتی", "Audio files")), ('\u{E81C}', t!("متن‌های اخیر", "Recent texts")), ('\u{E946}', t!("درباره و به‌روزرسانی", "About and updates"))]
+}
 const FILES: usize = 2;
 const TICK: usize = 1;
 const SIDE: f32 = 224.0;
@@ -32,6 +33,8 @@ enum Row {
     Recent(usize, String),
     Empty(&'static str),
     Text(&'static str),
+    /// Who made it, with a heart
+    Credit,
 }
 
 struct Theme { back: u32, card: u32, line: u32, text: u32, dim: u32, accent: u32, tint: u32, on_accent: u32, side: (u32, u32) }
@@ -83,6 +86,11 @@ thread_local! {
 /// Like `app`: never hold this across a call that pumps messages.
 fn ui<R>(f: impl FnOnce(&mut Ui) -> R) -> Option<R> { UI.with(|u| u.try_borrow_mut().ok().and_then(|mut u| u.as_mut().map(f))) }
 
+/// The language of the windows has changed.
+pub fn rename() {
+    if !OPEN.get().is_null() { unsafe { SetWindowTextW(OPEN.get(), wide(t!("AvaType - تنظیمات", "AvaType - Settings")).as_ptr()) }; }
+}
+
 /// Something the window shows has changed.
 pub fn refresh() {
     if !OPEN.get().is_null() {
@@ -98,7 +106,7 @@ fn mix(a: u32, b: u32, k: f32) -> u32 {
 }
 
 /// A bitmap drawn on directly (shapes with smooth edges) and by GDI (text).
-struct Canvas { dc: H, px: *mut u32, w: i32, h: i32, clip: Cell<Rect>, s: f32 }
+struct Canvas { dc: H, px: *mut u32, w: i32, h: i32, clip: Cell<Rect>, s: f32, ltr: bool }
 #[derive(Clone, Copy)]
 struct Area { x: f32, y: f32, w: f32, h: f32 }
 fn area(x: f32, y: f32, w: f32, h: f32) -> Area { Area { x, y, w, h } }
@@ -110,7 +118,10 @@ impl Area {
 impl Canvas {
     fn rect(&self, a: Area) -> Rect {
         let f = |v: f32| (v * self.s).round() as i32;
-        Rect { l: f(a.x), t: f(a.y), r: f(a.right()), b: f(a.y + a.h) }
+        let (l, r) = (f(a.x), f(a.right()));
+        // all is laid out for right-to-left; for English, the mirror image
+        let (l, r) = if self.ltr { (self.w - r, self.w - l) } else { (l, r) };
+        Rect { l, t: f(a.y), r, b: f(a.y + a.h) }
     }
 
     /// Pixels of a rounded rectangle, or of its outline of the given width. `color`: from the place inside, 0..1.
@@ -153,11 +164,12 @@ impl Canvas {
         }
     }
 
-    /// `flags` of DrawText: 0 left, 1 center, 2 right; one line with "..." unless 0x10.
+    /// `flags` of DrawText: 0 far side, 1 center, 2 near side (where reading starts); one line with "..." unless 0x10.
     fn text(&self, font: H, s: &str, a: Area, color: u32, flags: u32) -> i32 {
         if s.is_empty() { return 0 }
         let rtl = s.chars().any(|c| ('\u{600}'..'\u{700}').contains(&c));
         let one = if flags & 0x10 == 0 { 0x8124 } else { 0 }; // one line, centered, with an ellipsis, may be higher than its place
+        let flags = if self.ltr && flags & 1 == 0 { flags ^ 2 } else { flags };
         let mut r = self.rect(a);
         unsafe {
             let old = SelectObject(self.dc, font);
@@ -183,42 +195,43 @@ fn rows(u: &Ui) -> Vec<Row> {
     let (s, c) = (&u.state, &u.state.config);
     match u.page {
         0 => vec![
-            Hero(format!("با {} شروع کنید", HOTKEYS[c.hotkey].0), "مکان‌نما را در هر فیلدی بگذارید، کلید را بزنید و حرف بزنید.".into()),
-            Pick('\u{E774}', "زبان گفتار", "زبانی که با آن حرف می‌زنید", vec![("فارسی", c.lang == Lang::Fa, 1), ("English", c.lang == Lang::En, 2)], s.idle),
-            Button('\u{E765}', "کلید میانبر".into(), "شروع و پایان ضبط در هر برنامه‌ای".into(), HOTKEYS[c.hotkey].0.into(), Act::Keys, false, true),
-            Toggle('\u{E7B3}', "نمایش دکمهٔ شناور", "دکمهٔ پنهان هنگام ضبط خودش ظاهر می‌شود", !c.hidden, 22, true),
-            Toggle('\u{E7E8}', "اجرا هنگام روشن شدن ویندوز", "برنامه همیشه آمادهٔ کار باشد", s.auto, 3, true),
+            Hero(tf!("با {} شروع کنید", "Press {} to start", HOTKEYS[c.hotkey].0), t!("مکان‌نما را در هر فیلدی بگذارید، کلید را بزنید و حرف بزنید.", "Put the cursor in any text field, press the keys and speak.").into()),
+            Pick('\u{E774}', t!("زبان گفتار", "Spoken language"), t!("زبانی که با آن حرف می‌زنید", "The language you speak"), vec![("فارسی", c.lang == Lang::Fa, 1), ("English", c.lang == Lang::En, 2)], s.idle),
+            Button('\u{E765}', t!("کلید میانبر", "Shortcut").into(), t!("شروع و پایان ضبط در هر برنامه‌ای", "Starts and stops recording in any program").into(), HOTKEYS[c.hotkey].0.into(), Act::Keys, false, true),
+            Pick('\u{F2B7}', t!("زبان برنامه", "Interface language"), t!("Interface language", "زبان برنامه"), vec![("فارسی", !lang::english(), 28), ("English", lang::english(), 29)], true),
+            Toggle('\u{E7B3}', t!("نمایش دکمهٔ شناور", "Show the floating button"), t!("دکمهٔ پنهان هنگام ضبط خودش ظاهر می‌شود", "A hidden button still appears while recording"), !c.hidden, 22, true),
+            Toggle('\u{E7E8}', t!("اجرا هنگام روشن شدن ویندوز", "Start with Windows"), t!("برنامه همیشه آمادهٔ کار باشد", "So that it is always ready"), s.auto, 3, true),
         ],
         1 => vec![
-            Button('\u{E720}', "میکروفون".into(), "اگر وصل نباشد، پیش‌فرض ویندوز به کار می‌رود".into(), if c.mic.is_empty() { "پیش‌فرض ویندوز".into() } else { c.mic.clone() }, Act::Mics, false, s.idle),
-            Toggle('\u{E945}', "تایپ همزمان با حرف زدن", "حالت عادی کمی دقیق‌تر است", c.live, 5, s.idle),
-            Section("پردازش متن"),
-            Toggle('\u{E8BD}', "فرمان‌های صوتی", "با گفتن نقطه، ویرگول، علامت سؤال، خط بعد", c.rules.commands, 8, s.idle),
-            Toggle('\u{E8D2}', "اصلاح خودکار", "نیم‌فاصله، علامت‌های فارسی و عددها با رقم", c.rules.fix, 9, s.idle),
-            Button('\u{E82D}', "واژه‌نامهٔ شخصی".into(), "اسم‌ها، اصطلاحات و جایگزینی‌های شما".into(), "ویرایش".into(), Act::Cmd(20), false, true),
+            Button('\u{E720}', t!("میکروفون", "Microphone").into(), t!("اگر وصل نباشد، پیش‌فرض ویندوز به کار می‌رود", "If it is not connected, the Windows default is used").into(), if c.mic.is_empty() { t!("پیش‌فرض ویندوز", "Windows default").into() } else { c.mic.clone() }, Act::Mics, false, s.idle),
+            Toggle('\u{E945}', t!("تایپ همزمان با حرف زدن", "Type while I speak"), t!("حالت عادی کمی دقیق‌تر است", "Typing at the end is a little more accurate"), c.live, 5, s.idle),
+            Section(t!("پردازش متن", "Text processing")),
+            Toggle('\u{E8BD}', t!("فرمان‌های صوتی", "Voice commands"), t!("با گفتن نقطه، ویرگول، علامت سؤال، خط بعد", "Say comma, full stop, question mark, new line"), c.rules.commands, 8, s.idle),
+            Toggle('\u{E8D2}', t!("اصلاح خودکار", "Automatic corrections"), t!("نیم‌فاصله، علامت‌های فارسی و عددها با رقم", "Persian spacing, punctuation and numbers"), c.rules.fix, 9, s.idle),
+            Button('\u{E82D}', t!("واژه‌نامهٔ شخصی", "Personal word list").into(), t!("اسم‌ها، اصطلاحات و جایگزینی‌های شما", "Your names, terms and replacements").into(), t!("ویرایش", "Edit").into(), Act::Cmd(20), false, true),
         ],
         2 => vec![
             if s.file {
                 let (done, n) = (PROGRESS.load(Relaxed), FILE.load(Relaxed).max(1));
-                Progress(if s.files > 1 { format!("تبدیل فایل {n} از {}: {}٪", s.files, done / 10) } else { format!("تبدیل فایل به متن: {}٪", done / 10) }, done as f32 / 1000.0)
+                Progress(if s.files > 1 { tf!("تبدیل فایل {n} از {}: {}٪", "File {n} of {}: {}%", s.files, done / 10) } else { tf!("تبدیل فایل به متن: {}٪", "Turning the file into text: {}%", done / 10) }, done as f32 / 1000.0)
             } else { Drop(s.idle) },
-            Toggle('\u{E7F0}', "ساخت زیرنویس (SRT)", "کنار فایل متنی، فایل زیرنویس هم ساخته شود", c.srt, 21, s.idle),
-            Text("متن کنار فایل اصلی با پسوند txt ذخیره می‌شود و فایل موجود بازنویسی نمی‌شود. زبان همان زبان گفتار برنامه است."),
+            Toggle('\u{E7F0}', t!("ساخت زیرنویس (SRT)", "Make subtitles (SRT)"), t!("کنار فایل متنی، فایل زیرنویس هم ساخته شود", "Saves a subtitle file beside the text"), c.srt, 21, s.idle),
+            Text(t!("متن کنار فایل اصلی با پسوند txt ذخیره می‌شود و فایل موجود بازنویسی نمی‌شود. زبان همان زبان گفتار برنامه است.", "The text is saved beside the file as txt, and never replaces a file. The language is your spoken language.")),
         ],
-        3 if s.history.is_empty() => vec![Empty("هنوز متنی نیست. اولین ضبط شما اینجا دیده می‌شود.")],
-        3 => [Text("برای کپی، روی هر متن کلیک کنید. متن‌ها فقط در حافظه‌اند و با خروج از برنامه پاک می‌شوند.")].into_iter()
+        3 if s.history.is_empty() => vec![Empty(t!("هنوز متنی نیست. اولین ضبط شما اینجا دیده می‌شود.", "No text yet. Your first recording will appear here."))],
+        3 => [Text(t!("برای کپی، روی هر متن کلیک کنید. متن‌ها فقط در حافظه‌اند و با خروج از برنامه پاک می‌شوند.", "Click a text to copy it. Texts are kept in memory only and are gone when you exit."))].into_iter()
             .chain(s.history.iter().enumerate().map(|(i, t)| Recent(i, t.split_whitespace().collect::<Vec<_>>().join(" ")))).collect(),
         _ => vec![
-            Hero(format!("AvaType نسخهٔ {VERSION}"), format!("تهیه و برنامه‌نویسی: {AUTHOR}")),
+            Hero(tf!("AvaType نسخهٔ {VERSION}", "AvaType {VERSION}"), t!("تبدیل گفتار به متن", "Speech to text").into()),
             match &s.release {
-                _ if s.downloading => Button('\u{E896}', "در حال دانلود نسخهٔ جدید".into(), "بعد از دانلود، برنامه دوباره باز می‌شود".into(), "کمی صبر کنید".into(), Act::Cmd(0), false, false),
-                Some(v) => Button('\u{E896}', format!("نسخهٔ {v} آماده است"), "تنظیمات و واژه‌نامه حفظ می‌شوند".into(), "به‌روزرسانی".into(), Act::Cmd(26), true, true),
-                None => Button('\u{E895}', "به‌روزرسانی".into(), "نسخهٔ جدید از گیت‌هاب گرفته می‌شود".into(), "بررسی".into(), Act::Cmd(24), true, true),
+                _ if s.downloading => Button('\u{E896}', t!("در حال دانلود نسخهٔ جدید", "Downloading the new version").into(), t!("بعد از دانلود، برنامه دوباره باز می‌شود", "The program starts again after that").into(), t!("کمی صبر کنید", "Please wait").into(), Act::Cmd(0), false, false),
+                Some(v) => Button('\u{E896}', tf!("نسخهٔ {v} آماده است", "Version {v} is ready"), t!("تنظیمات و واژه‌نامه حفظ می‌شوند", "Your settings and word list are kept").into(), t!("به‌روزرسانی", "Update").into(), Act::Cmd(26), true, true),
+                None => Button('\u{E895}', t!("به‌روزرسانی", "Update").into(), t!("نسخهٔ جدید از گیت‌هاب گرفته می‌شود", "New versions come from GitHub").into(), t!("بررسی", "Check").into(), Act::Cmd(24), true, true),
             },
-            Toggle('\u{E823}', "بررسی خودکار به‌روزرسانی", "روزی یک بار؛ بدون تأیید شما نصب نمی‌شود", c.update, 25, true),
-            Button('\u{E77B}', "سایت سازنده".into(), AUTHOR.into(), SITE.trim_start_matches("https://").into(), Act::Url(SITE), false, true),
-            Button('\u{E943}', "کد برنامه".into(), "نرم‌افزار آزاد با مجوز GPL نسخهٔ ۳ یا بالاتر".into(), "گیت‌هاب".into(), Act::Url(crate::update::PROJECT), false, true),
-            Button('\u{E8F1}', "کتابخانهٔ تشخیص گفتار".into(), "متن‌باز، روی همین کامپیوتر و بدون ارسال صدا".into(), "tinyasr".into(), Act::Url("https://github.com/dkaraush/tinyasr"), false, true),
+            Toggle('\u{E823}', t!("بررسی خودکار به‌روزرسانی", "Check for updates automatically"), t!("روزی یک بار؛ بدون تأیید شما نصب نمی‌شود", "Once a day; nothing is installed without asking"), c.update, 25, true),
+            Button('\u{E943}', t!("کد برنامه", "Source code").into(), t!("نرم‌افزار آزاد با مجوز GPL نسخهٔ ۳ یا بالاتر", "Free software, GPL version 3 or later").into(), t!("گیت‌هاب", "GitHub").into(), Act::Url(crate::update::PROJECT), false, true),
+            Button('\u{E8F1}', t!("کتابخانهٔ تشخیص گفتار", "Speech recognition library").into(), t!("متن‌باز، روی همین کامپیوتر و بدون ارسال صدا", "Open source, on this computer, sends no audio").into(), "tinyasr".into(), Act::Url("https://github.com/dkaraush/tinyasr"), false, true),
+            Credit,
         ],
     }
 }
@@ -238,7 +251,7 @@ impl Ui {
         c.shape(area(x, 0.0, SIDE, h), 0.0, 0.0, 1.0, |_, y| mix(t.side.0, t.side.1, y));
         c.button(w - 24.0 - 48.0, 24.0, 48.0);
         c.text(self.fonts.strong, "AvaType", area(x + 16.0, 27.0, SIDE - 100.0, 22.0), 0xFFFFFF, 2);
-        c.text(self.fonts.small, "گفتار به متن", area(x + 16.0, 49.0, SIDE - 100.0, 20.0), 0xB4C1DA, 2);
+        c.text(self.fonts.small, t!("گفتار به متن", "Speech to text"), area(x + 16.0, 49.0, SIDE - 100.0, 20.0), 0xB4C1DA, 2);
         let page = self.page;
         let mut item = |y: f32, icon: char, name: &str, act: Act, on: bool| {
             let a = area(x + 12.0, y, SIDE - 24.0, 42.0);
@@ -251,8 +264,8 @@ impl Ui {
             self.ring(c, a.grow(-3.0), 7.0, act, 0xFFFFFF);
             self.hit(c, a, act, false);
         };
-        for (i, (icon, name)) in PAGES.iter().enumerate() { item(104.0 + i as f32 * 46.0, *icon, name, Act::Page(i), i == page) }
-        item(h - 58.0, '\u{E711}', "خروج از برنامه", Act::Cmd(4), false);
+        for (i, (icon, name)) in pages().iter().enumerate() { item(104.0 + i as f32 * 46.0, *icon, name, Act::Page(i), i == page) }
+        item(h - 58.0, '\u{E711}', t!("خروج از برنامه", "Exit"), Act::Cmd(4), false);
     }
 
     /// Draws one row at `y`; returns its height.
@@ -355,8 +368,8 @@ impl Ui {
                 c.fill(a.grow(-1.5), 12.5, if hot { t.tint } else { mix(t.card, t.tint, 0.5) });
                 c.fill(area(x + w / 2.0 - 36.0, y + 26.0, 72.0, 72.0), 36.0, t.accent);
                 c.text(self.fonts.large, "\u{E898}", area(x + w / 2.0 - 36.0, y + 26.0, 72.0, 72.0), t.on_accent, 1);
-                c.text(self.fonts.title, if *enabled { "فایل‌ها را اینجا رها کنید" } else { "بعد از پایان ضبط" }, area(x, y + 108.0, w, 34.0), t.text, 1);
-                c.text(self.fonts.normal, "یا برای انتخاب کلیک کنید: صدا، ویدیو، ویس تلگرام و واتساپ", area(x, y + 144.0, w, 24.0), t.dim, 1);
+                c.text(self.fonts.title, if *enabled { t!("فایل‌ها را اینجا رها کنید", "Drop files here") } else { t!("بعد از پایان ضبط", "After the recording") }, area(x, y + 108.0, w, 34.0), t.text, 1);
+                c.text(self.fonts.normal, t!("یا برای انتخاب کلیک کنید: صدا، ویدیو، ویس تلگرام و واتساپ", "Or click to choose: audio, video, Telegram and WhatsApp voice messages"), area(x, y + 144.0, w, 24.0), t.dim, 1);
                 self.ring(c, a, 14.0, act, t.accent);
                 if *enabled { self.hit(c, a, act, true) }
                 196.0
@@ -371,7 +384,7 @@ impl Ui {
                 let (a, act) = (area(x + w / 2.0 - 60.0, y + 124.0, 120.0, 36.0), Act::Cmd(7));
                 c.fill(a, 8.0, if self.hover == Some(act) { t.accent } else { t.line });
                 c.fill(a.grow(-1.0), 7.0, t.card);
-                c.text(self.fonts.normal, "لغو", a, t.text, 1);
+                c.text(self.fonts.normal, t!("لغو", "Cancel"), a, t.text, 1);
                 self.ring(c, a, 8.0, act, t.accent);
                 self.hit(c, a, act, true);
                 196.0
@@ -381,7 +394,7 @@ impl Ui {
                 let hot = self.hover == Some(act);
                 card(a, hot);
                 let done = self.copied.is_some_and(|c| c.0 == *i);
-                if done { c.text(self.fonts.small, "کپی شد", area(x + 14.0, y, 60.0, 50.0), t.accent, 0); }
+                if done { c.text(self.fonts.small, t!("کپی شد", "Copied"), area(x + 14.0, y, 60.0, 50.0), t.accent, 0); }
                 else { c.text(self.fonts.icon, "\u{E8C8}", area(x + 12.0, y, 28.0, 50.0), if hot { t.accent } else { t.dim }, 1); }
                 c.text(self.fonts.normal, s, area(x + 80.0, y, w - 96.0, 50.0), t.text, 2);
                 self.ring(c, a, 11.0, act, t.accent);
@@ -393,6 +406,20 @@ impl Ui {
                 c.text(self.fonts.large, "\u{E81C}", area(x + w / 2.0 - 40.0, y + 90.0, 80.0, 80.0), t.accent, 1);
                 c.text(self.fonts.normal, s, area(x, y + 186.0, w, 26.0), t.dim, 1);
                 212.0
+            }
+            Row::Credit => {
+                let parts = crate::about::credit();
+                let heart = 24.0;
+                let sizes = parts.map(|p| c.width(self.fonts.normal, p));
+                let mut at = x + (w + sizes[0] + heart + sizes[1]) / 2.0;
+                let mut part = |font, s: &str, n: f32, color| {
+                    at -= n;
+                    c.text(font, s, area(at - 2.0, y + 6.0, n + 4.0, 28.0), color, 1);
+                };
+                part(self.fonts.normal, parts[0], sizes[0], t.dim);
+                part(self.fonts.icon, crate::about::HEART, heart, 0xE5283F);
+                part(self.fonts.normal, parts[1], sizes[1], t.dim);
+                36.0
             }
             Row::Text(s) => {
                 c.text(self.fonts.small, s, area(x + 4.0, y + 2.0, w - 8.0, 44.0), t.dim, 0x12);
@@ -409,7 +436,7 @@ impl Ui {
         c.fill(area(0.0, 0.0, w, h), 0.0, t.back);
         self.sidebar(c, w, h);
         let (x, inner) = (28.0, w - SIDE - 56.0);
-        c.text(self.fonts.title, PAGES[self.page].1, area(x, 20.0, inner, 38.0), t.text, 2);
+        c.text(self.fonts.title, pages()[self.page].1, area(x, 20.0, inner, 38.0), t.text, 2);
         self.view = c.rect(area(0.0, 68.0, w - SIDE, h - 68.0));
         c.clip(self.view);
         let slide = 16.0 * self.enter * self.enter;
@@ -479,7 +506,7 @@ fn paint(h: H) {
             if !bmp.is_null() {
                 let old = SelectObject(mem, bmp);
                 SetBkMode(mem, 1);
-                let c = Canvas { dc: mem, px, w: r.r, h: r.b, clip: Cell::new(r), s: u.dpi as f32 / 96.0 };
+                let c = Canvas { dc: mem, px, w: r.r, h: r.b, clip: Cell::new(r), s: u.dpi as f32 / 96.0, ltr: lang::english() };
                 u.draw(&c);
                 if u.scroll > u.max { // the page became shorter
                     u.scroll = u.max;
@@ -519,7 +546,7 @@ fn act(h: H, a: Act) {
         Act::Keys => popup(h, a, &HOTKEYS.iter().enumerate().map(|(i, k)| (10 + i, k.0.into(), i == s.config.hotkey)).collect::<Vec<_>>()),
         Act::Mics => {
             mics = crate::audio::microphones();
-            let first = (200, "پیش‌فرض ویندوز".into(), !mics.contains(&s.config.mic));
+            let first = (200, t!("پیش‌فرض ویندوز", "Windows default").into(), !mics.contains(&s.config.mic));
             popup(h, a, &[first].into_iter().chain(mics.iter().enumerate().map(|(i, m)| (201 + i, m.clone(), *m == s.config.mic))).collect::<Vec<_>>())
         }
     };
@@ -658,7 +685,7 @@ pub fn show(main: H) {
         let mut mi = MonitorInfo { size: size_of::<MonitorInfo>() as u32, monitor: at, work: at, flags: 0 };
         GetMonitorInfoW(MonitorFromRect(&at, 1), &mut mi);
         let k = mi.work;
-        let h = CreateWindowExW(EX, class.as_ptr(), wide("AvaType - تنظیمات").as_ptr(), STYLE, k.l, k.t, 100, 100, null_mut(), null_mut(), inst, null_mut());
+        let h = CreateWindowExW(EX, class.as_ptr(), wide(t!("AvaType - تنظیمات", "AvaType - Settings")).as_ptr(), STYLE, k.l, k.t, 100, 100, null_mut(), null_mut(), inst, null_mut());
         if h.is_null() { return }
         let dpi = GetDpiForWindow(h).max(96) as i32;
         let mut motion = 1i32;

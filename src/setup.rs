@@ -1,6 +1,7 @@
 //! Installs the program for the current user (no administrator needed) and removes it. The installer is the program
 //! itself under a name with "setup" in it: it copies itself.
-use crate::about::{AUTHOR, SITE, VERSION};
+use crate::about::{SITE, VERSION};
+use crate::lang::{t, tf};
 use crate::panel::{Item::*, show};
 use crate::win::{*, Com, call};
 use std::os::windows::process::CommandExt;
@@ -31,7 +32,7 @@ fn make_shortcut(at: &Path, to: &Path) -> Result<(), String> {
     static LINK: Guid = Guid(0x00021401, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
     static ILINK: Guid = Guid(0x000214F9, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
     static IFILE: Guid = Guid(0x0000010B, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
-    let ok = |hr: i32| if hr < 0 { Err(format!("میانبر ساخته نشد (کد {hr:08X}).\n{}", at.display())) } else { Ok(()) };
+    let ok = |hr: i32| if hr < 0 { Err(tf!("میانبر ساخته نشد (کد {hr:08X}).\n{}", "The shortcut could not be created (code {hr:08X}).\n{}", at.display())) } else { Ok(()) };
     let w = |p: &Path| wide(&p.to_string_lossy());
     unsafe {
         CoInitializeEx(null_mut(), 2);
@@ -39,7 +40,7 @@ fn make_shortcut(at: &Path, to: &Path) -> Result<(), String> {
         ok(CoCreateInstance(&LINK, null_mut(), 1, &ILINK, &mut link.0))?;
         ok(call!(link, 20, fn(*const u16), w(to).as_ptr()))?; // SetPath
         ok(call!(link, 9, fn(*const u16), w(to.parent().unwrap_or(to)).as_ptr()))?; // SetWorkingDirectory
-        ok(call!(link, 7, fn(*const u16), wide("تبدیل گفتار به متن").as_ptr()))?; // SetDescription
+        ok(call!(link, 7, fn(*const u16), wide(t!("تبدیل گفتار به متن", "Speech to text")).as_ptr()))?; // SetDescription
         ok(call!(link, 0, fn(*const Guid, *mut H), &IFILE, &mut file.0))?;
         ok(call!(file, 6, fn(*const u16, i32), w(at).as_ptr(), 1)) // Save
     }
@@ -70,7 +71,7 @@ fn retry(what: &str, mut f: impl FnMut() -> std::io::Result<()>) -> Result<(), S
 fn put(desktop: bool, autostart: bool) -> Result<(), String> {
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     let (dir, exe, new) = (folder(NAME), program(NAME), folder(NAME).join("AvaType.new"));
-    let failed = format!("فایل‌ها کپی نشدند:\n{}", dir.display());
+    let failed = tf!("فایل‌ها کپی نشدند:\n{}", "The files could not be copied:\n{}", dir.display());
     let bytes = std::fs::read(&me).map_err(|e| format!("{failed}\n{e}"))?;
     std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&new, &bytes)).map_err(|e| format!("{failed}\n{e}"))?;
     for n in [NAME, OLD] { close_running(n) } // only now, when the new version is ready
@@ -84,7 +85,7 @@ fn put(desktop: bool, autostart: bool) -> Result<(), String> {
     crate::set_autostart(autostart, &exe);
     let quoted = format!("\"{}\"", exe.display());
     for (k, v) in [
-        ("DisplayName", NAME), ("DisplayVersion", VERSION), ("Publisher", AUTHOR), ("URLInfoAbout", SITE), ("DisplayIcon", &quoted),
+        ("DisplayName", NAME), ("DisplayVersion", VERSION), ("Publisher", "Reza Ahmadi"), ("URLInfoAbout", SITE), ("DisplayIcon", &quoted),
         ("InstallLocation", &dir.to_string_lossy()), ("UninstallString", &format!("{quoted} --uninstall")),
         ("QuietUninstallString", &format!("{quoted} --uninstall --quiet")),
     ] {
@@ -110,7 +111,7 @@ fn start() {
 /// The program updates itself: no questions, and it starts again.
 pub fn update() -> i32 {
     let r = put(on_desktop(), starts_with_windows());
-    if let Err(e) = &r { crate::message(null_mut(), &format!("به‌روزرسانی انجام نشد.\n\n{e}")) }
+    if let Err(e) = &r { crate::message(null_mut(), &tf!("به‌روزرسانی انجام نشد.\n\n{e}", "The update failed.\n\n{e}")) }
     start();
     r.is_err() as i32
 }
@@ -121,26 +122,26 @@ pub fn install(quiet: bool) -> i32 {
     let auto = starts_with_windows();
     let desktop = !update || on_desktop(); // an update keeps what the user chose
     if quiet { return put(desktop, auto).is_err() as i32 }
-    let title = format!("نصب AvaType نسخهٔ {VERSION}");
-    let (answer, checks) = show("نصب AvaType", &[
+    let title = tf!("نصب AvaType نسخهٔ {VERSION}", "Install AvaType {VERSION}");
+    let (answer, checks) = show(t!("نصب AvaType", "Install AvaType"), &[
         Title(&title),
-        Text("تبدیل گفتار فارسی و انگلیسی به متن، در هر برنامه‌ای و بدون اینترنت."),
-        Text(if update { "نسخهٔ نصب‌شده به‌روز می‌شود. تنظیمات و واژه‌نامهٔ شما حفظ می‌شود." } else { "برنامه فقط برای کاربر فعلی نصب می‌شود و به دسترسی مدیر نیاز ندارد." }),
-        Check("میانبر روی دسکتاپ", desktop),
-        Check("اجرا هنگام روشن شدن ویندوز", auto),
-        Check("اجرای برنامه بعد از نصب", true),
-        Link(&format!("تهیه و برنامه‌نویسی: {AUTHOR}  -"), SITE),
-    ], &[if update { "به‌روزرسانی" } else { "نصب" }, "انصراف"]);
+        Text(t!("تبدیل گفتار فارسی و انگلیسی به متن، در هر برنامه‌ای و بدون اینترنت.", "Persian and English speech to text, in any program and without the internet.")),
+        Text(if update { t!("نسخهٔ نصب‌شده به‌روز می‌شود. تنظیمات و واژه‌نامهٔ شما حفظ می‌شود.", "The installed version is updated. Your settings and word list are kept.") } else { t!("برنامه فقط برای کاربر فعلی نصب می‌شود و به دسترسی مدیر نیاز ندارد.", "It is installed for you only and needs no administrator.") }),
+        Check(t!("میانبر روی دسکتاپ", "Shortcut on the desktop"), desktop),
+        Check(t!("اجرا هنگام روشن شدن ویندوز", "Start with Windows"), auto),
+        Check(t!("اجرای برنامه بعد از نصب", "Start the program after installing"), true),
+        Link(&tf!("تهیه و برنامه‌نویسی: رضا احمدی  -", "Made by Reza Ahmadi  -"), SITE),
+    ], &[if update { t!("به‌روزرسانی", "Update") } else { t!("نصب", "Install") }, t!("انصراف", "Cancel")]);
     if answer != 1 { return 1 }
     match put(checks[0], checks[1]) {
-        Err(e) => { crate::message(null_mut(), &format!("نصب انجام نشد.\n\n{e}")); 1 }
+        Err(e) => { crate::message(null_mut(), &tf!("نصب انجام نشد.\n\n{e}", "The installation failed.\n\n{e}")); 1 }
         Ok(()) => {
             if checks[2] { start() }
-            show("نصب AvaType", &[
-                Title("نصب تمام شد"),
-                Text("برنامه را از منوی Start با نام AvaType باز کنید. برای شروع، روی دکمهٔ شناور کلیک کنید یا Ctrl+Shift+Space را بزنید و حرف بزنید."),
-                Text("راست‌کلیک روی دکمه همهٔ امکانات و تنظیمات را نشان می‌دهد."),
-            ], &["پایان"]);
+            show(t!("نصب AvaType", "Install AvaType"), &[
+                Title(t!("نصب تمام شد", "Installed")),
+                Text(t!("برنامه را از منوی Start با نام AvaType باز کنید. برای شروع، روی دکمهٔ شناور کلیک کنید یا Ctrl+Shift+Space را بزنید و حرف بزنید.", "Open AvaType from the Start menu. To begin, click the floating button or press Ctrl+Shift+Space, and speak.")),
+                Text(t!("راست‌کلیک روی دکمه همهٔ امکانات و تنظیمات را نشان می‌دهد.", "Right-click the button for everything it can do and its settings.")),
+            ], &[t!("پایان", "Done")]);
             0
         }
     }
@@ -155,7 +156,7 @@ fn remove(name: &str) -> Result<(), String> {
     unsafe { RegDeleteTreeW(crate::HKCU, entry(name).as_ptr()) };
     // a running program cannot delete its own file, but can move it: to the temp folder, where it goes a moment later
     let tmp = std::env::temp_dir().join(format!("{name}-old-{}.exe", std::process::id()));
-    let r = if exe.exists() { retry("فایل برنامه حذف نشد:", || std::fs::rename(&exe, &tmp).or_else(|_| std::fs::remove_file(&exe))) } else { Ok(()) };
+    let r = if exe.exists() { retry(t!("فایل برنامه حذف نشد:", "The program file could not be removed:"), || std::fs::rename(&exe, &tmp).or_else(|_| std::fs::remove_file(&exe))) } else { Ok(()) };
     for f in ["LICENSE.txt".into(), format!("{name}.new")] { let _ = std::fs::remove_file(dir.join(f)); }
     let _ = std::env::set_current_dir(std::env::temp_dir()); // or this process would hold the folder
     // only if nothing of the user's is in it; the copy that was closed may hold it a moment longer
@@ -173,11 +174,11 @@ fn remove(name: &str) -> Result<(), String> {
 pub fn uninstall(quiet: bool) -> i32 {
     let mut settings = false;
     if !quiet {
-        let (answer, checks) = show("حذف AvaType", &[
-            Title("حذف AvaType"),
-            Text("برنامه و میانبرهای آن از این کامپیوتر حذف شوند؟"),
-            Check("تنظیمات و واژه‌نامهٔ من هم پاک شود", false),
-        ], &["حذف", "انصراف"]);
+        let (answer, checks) = show(t!("حذف AvaType", "Remove AvaType"), &[
+            Title(t!("حذف AvaType", "Remove AvaType")),
+            Text(t!("برنامه و میانبرهای آن از این کامپیوتر حذف شوند؟", "Remove the program and its shortcuts from this computer?")),
+            Check(t!("تنظیمات و واژه‌نامهٔ من هم پاک شود", "Also delete my settings and word list"), false),
+        ], &[t!("حذف", "Remove"), t!("انصراف", "Cancel")]);
         if answer != 1 { return 1 }
         settings = checks[0];
     }
@@ -189,7 +190,7 @@ pub fn uninstall(quiet: bool) -> i32 {
         let _ = std::fs::remove_dir(d);
     }
     let code = match r {
-        Ok(()) => { if !quiet { show("حذف AvaType", &[Title("برنامه حذف شد")], &["پایان"]); } 0 }
+        Ok(()) => { if !quiet { show(t!("حذف AvaType", "Remove AvaType"), &[Title(t!("برنامه حذف شد", "AvaType was removed"))], &[t!("پایان", "Done")]); } 0 }
         Err(e) => { if !quiet { crate::message(null_mut(), &e) } 1 }
     };
     code

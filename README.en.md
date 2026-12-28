@@ -1,6 +1,6 @@
 <div align="center">
 
-![AvaType: speak, it types](docs/hero-en.png)
+![AvaType: speak, it types](docs/en/hero.png)
 
 [فارسی](README.md) | **English**
 
@@ -31,22 +31,33 @@
 </table>
 
 > [!NOTE]
-> AvaType starts in Persian. To speak English, right-click the button and choose **English**. The menus are in Persian for now.
+> The windows are in English or Persian: AvaType picks one from your Windows keyboards, and you can change it in **Settings > General**. The language you speak is chosen there too.
 >
 > The installer is not digitally signed. If SmartScreen warns you, choose **More info**, then **Run anyway**.
 
 ## What it does
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/dictation-dark.png"><img src="docs/dictation.png" alt="The dictation page of the settings"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/en/dictation-dark.png"><img src="docs/en/dictation.png" alt="The dictation page of the settings"></picture>
 
 - **Types while you speak**, or all at once when you finish, which is a little more accurate.
 - **Voice commands:** comma, full stop, question mark, exclamation mark, new line, new paragraph.
 - **Personal word list:** names and terms it should recognize, and fixed replacements.
 - **Recent texts:** the last 15 are one click away. They are kept in memory only.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/files-dark.png"><img src="docs/files.png" alt="The audio file page of the settings"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/en/files-dark.png"><img src="docs/en/files.png" alt="The audio file page of the settings"></picture>
 
 - **Audio files to text:** drop audio, video or a Telegram or WhatsApp voice message on the button. The text is saved next to the file, with SRT subtitles if you like.
+
+<table>
+<tr>
+<td width="66%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/en/general-dark.png"><img src="docs/en/general.png" alt="The general page of the settings"></picture></td>
+<td width="34%"><img src="docs/en/menu.png" alt="The right-click menu"></td>
+</tr>
+<tr>
+<td align="center">Settings, light or dark like your Windows</td>
+<td align="center">The right-click menu</td>
+</tr>
+</table>
 
 ## Updates and removal
 
@@ -63,7 +74,7 @@ With Rust (`x86_64-pc-windows-gnu`):
 
 ## Credits
 
-Made by **Reza Ahmadi** | [rezaahmadi.ir](https://rezaahmadi.ir)
+Made by **Reza Ahmadi** with ❤️ for Iranians
 
 Speech recognition by [tinyasr](https://github.com/dkaraush/tinyasr), font [Vazirmatn](https://github.com/rastikerdar/vazirmatn) ([OFL](fonts/OFL.txt)). AvaType is licensed under GPL-3.0-or-later.
 
