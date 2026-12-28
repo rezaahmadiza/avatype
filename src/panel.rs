@@ -40,6 +40,21 @@ unsafe extern "system" fn proc_(h: H, m: u32, w: usize, l: isize) -> isize {
     }
 }
 
+/// Long paths have no place where a line can end: gives them some, after a folder if possible.
+pub fn breakable(s: &str) -> String {
+    const MAX: usize = 48;
+    s.split_inclusive(char::is_whitespace).map(|word| {
+        let (mut rest, mut out) = (word.chars().collect::<Vec<_>>(), String::new());
+        while rest.len() > MAX {
+            let at = rest[..MAX].iter().rposition(|&c| c == '\\' || c == '/').map_or(MAX, |i| i + 1);
+            out.extend(rest.drain(..at));
+            out.push('\n');
+        }
+        out.extend(rest);
+        out
+    }).collect()
+}
+
 /// Whether a window is open.
 pub fn busy() -> bool { !OPEN.get().is_null() }
 
@@ -151,5 +166,17 @@ pub fn show(caption: &str, items: &[Item], buttons: &[&str]) -> (usize, Vec<bool
         DeleteObject(normal);
         DeleteObject(large);
         (ANSWER.get().unwrap_or(0), checked)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn long_paths_get_line_ends() {
+        let t = super::breakable;
+        assert_eq!(t("یک متن کوتاه\nC:\\a\\b.mp3"), "یک متن کوتاه\nC:\\a\\b.mp3");
+        let long = format!("خطا:\nC:\\{}\\{}\\c.mp3", "a".repeat(30), "b".repeat(30));
+        assert_eq!(t(&long), format!("خطا:\nC:\\{}\\\n{}\\c.mp3", "a".repeat(30), "b".repeat(30)));
+        assert!(t(&"x".repeat(200)).lines().all(|l| l.len() <= 48));
     }
 }

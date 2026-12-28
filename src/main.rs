@@ -275,7 +275,7 @@ fn report(hwnd: usize, o: Outcome) {
 
 fn message(hwnd: H, text: &str) {
     if !panel::busy() {
-        panel::show(TITLE, &[panel::Item::Title(TITLE), panel::Item::Text(text)], &["بستن"]);
+        panel::show(TITLE, &[panel::Item::Title(TITLE), panel::Item::Text(&panel::breakable(text))], &["بستن"]);
         return;
     }
     // warning icon, topmost, right-to-left
