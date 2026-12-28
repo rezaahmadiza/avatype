@@ -39,6 +39,8 @@ const ANIMATE: usize = 1;
 const FLASH: usize = 2;
 const NOTE: usize = 3;
 const CHECK: usize = 4;
+/// Milliseconds until an automatic check that failed is made again, for example when the internet was not connected yet.
+const RETRY: u32 = 5 * 60 * 1000;
 const WM_TRAY: u32 = 0x8002;
 /// Sent by a second start of the program.
 const WM_SETTINGS: u32 = 0x8003;
@@ -615,6 +617,7 @@ unsafe extern "system" fn wndproc(h: H, m: u32, w: usize, l: isize) -> isize {
                                 app(|a| a.release = Some(r));
                                 if asked { offer_update(h) } else { app(|a| a.announce(&v)); }
                             }
+                            Err(_) if !asked => { SetTimer(h, CHECK, RETRY, null_mut()); }
                             _ if !asked => {}
                             Ok(None) => { panel::show(t!("به‌روزرسانی", "Update"), &[panel::Item::Title(t!("برنامه به‌روز است", "You are up to date")), panel::Item::Text(&tf!("آخرین نسخه ({}) را دارید.", "You have the latest version ({}).", about::VERSION))], &[t!("بستن", "Close")]); }
                             Err(e) => message(h, &e),
