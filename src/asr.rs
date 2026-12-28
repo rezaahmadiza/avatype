@@ -208,7 +208,7 @@ pub fn listen(m: &Models, lang: Lang, (rules, vocab): (Rules, &Vocab), rx: &Rece
 }
 
 /// Writes the text of an audio file (and its subtitles) next to it, or to Documents if that folder is read-only.
-/// None: cancelled.
+/// Returns the file to show: the subtitles if they were asked for, else the text. None: cancelled.
 fn convert(m: &Models, lang: Lang, path: &Path, subtitles: bool, rules: Rules, vocab: &Vocab, cancel: &AtomicBool) -> Result<Option<PathBuf>, String> {
     let rules = Rules { commands: false, ..rules }; // nobody dictates in a recording
     let pcm = crate::media::read(path, cancel)?;
@@ -228,7 +228,7 @@ fn convert(m: &Models, lang: Lang, path: &Path, subtitles: bool, rules: Rules, v
                 Ok(mut f) => {
                     f.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
                     if subtitles { std::fs::File::create_new(&sub).and_then(|mut f| f.write_all(srt(&words, rules, vocab).as_bytes())).map_err(|e| e.to_string())? }
-                    return Ok(Some(to));
+                    return Ok(Some(if subtitles { sub } else { to }));
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(e) => { error = e.to_string(); break }

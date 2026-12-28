@@ -339,6 +339,10 @@ fn set_autostart(on: bool, exe: &std::path::Path) {
 
 /// Opens a file or folder in its program.
 fn open(p: &std::path::Path) { unsafe { ShellExecuteW(null_mut(), null(), wide(&p.to_string_lossy()).as_ptr(), null(), null(), 1) }; }
+/// Shows a file selected in its folder.
+fn reveal(p: &std::path::Path) {
+    unsafe { ShellExecuteW(null_mut(), null(), wide("explorer.exe").as_ptr(), wide(&format!("/select,\"{}\"", p.display())).as_ptr(), null(), 1) };
+}
 
 fn copy(hwnd: H, text: &str) -> bool {
     let w = wide(&text.trim().replace('\n', "\r\n"));
@@ -412,49 +416,56 @@ fn menu(hwnd: H) {
     let Some(State { config: c, history, idle, file, release, downloading, auto, .. }) = state() else { return };
     let mics = audio::microphones();
     let cmd = unsafe {
-        let (m, keys, recent, mic) = (menu::new(), menu::new(), menu::new(), menu::new());
-        let (add, line, sub) = (menu::add, || menu::line(m), |s: H, text: &str| menu::sub(m, s, text));
+        let (m, speech, typing, mic, files, recent, program, keys, ui) = (menu::new(), menu::new(), menu::new(), menu::new(), menu::new(), menu::new(), menu::new(), menu::new(), menu::new());
+        use menu::{add, line, sub};
         add(m, 27, t!("تنظیمات...", "Settings..."), false, true);
-        line();
-        add(m, 1, "فارسی", c.lang == Lang::Fa, idle);
-        add(m, 2, "English", c.lang == Lang::En, idle);
-        line();
-        add(m, 5, t!("تایپ همزمان با حرف زدن (Realtime)", "Type while I speak (real time)"), c.live, idle);
-        add(m, 8, t!("فرمان‌های صوتی (نقطه، ویرگول، خط بعد)", "Voice commands (comma, full stop, new line)"), c.rules.commands, idle);
-        add(m, 9, t!("اصلاح خودکار (نیم‌فاصله، عددها)", "Automatic corrections (Persian text)"), c.rules.fix, idle);
-        add(m, 20, t!("واژه‌نامه...", "Word list..."), false, true);
-        line();
-        if file { add(m, 7, t!("لغو تبدیل فایل", "Cancel the file"), false, true) } else { add(m, 6, t!("تبدیل فایل صوتی به متن...", "Audio file to text..."), false, idle) }
-        add(m, 21, t!("زیرنویس (SRT) هم برای فایل‌ها بساز", "Also make subtitles (SRT) of files"), c.srt, idle);
-        line();
+        line(m);
+
+        add(speech, 1, "فارسی", c.lang == Lang::Fa, idle);
+        add(speech, 2, "English", c.lang == Lang::En, idle);
+        sub(m, speech, t!("زبان گفتار", "Spoken language"));
+
+        add(typing, 5, t!("تایپ همزمان با حرف زدن", "Type while I speak"), c.live, idle);
+        add(typing, 8, t!("فرمان‌های صوتی (نقطه، ویرگول، خط بعد)", "Voice commands (comma, full stop, new line)"), c.rules.commands, idle);
+        add(typing, 9, t!("اصلاح خودکار (نیم‌فاصله، عددها)", "Automatic corrections (Persian text)"), c.rules.fix, idle);
+        line(typing);
+        add(mic, 200, t!("پیش‌فرض ویندوز", "Windows default"), !mics.contains(&c.mic), idle);
+        for (i, name) in mics.iter().enumerate() { add(mic, 201 + i, name, *name == c.mic, idle) }
+        sub(typing, mic, t!("میکروفون", "Microphone"));
+        add(typing, 20, t!("واژه‌نامه...", "Word list..."), false, true);
+        sub(m, typing, t!("تایپ صوتی", "Dictation"));
+
+        add(files, 6, t!("انتخاب فایل...", "Choose files..."), false, idle);
+        add(files, 21, t!("ساخت زیرنویس (SRT)", "Make subtitles (SRT)"), c.srt, idle);
+        if file { DestroyMenu(files); add(m, 7, t!("لغو تبدیل فایل", "Cancel the file"), false, true) } else { sub(m, files, t!("تبدیل فایل صوتی", "Audio file to text")) }
+
         for (i, t) in history.iter().enumerate() {
             let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
             let short: String = t.chars().take(60).collect();
             add(recent, 100 + i, &if short.len() < t.len() { format!("{short}...") } else { short }, false, true);
         }
         if history.is_empty() { add(recent, 0, t!("هنوز متنی نیست", "No text yet"), false, false) }
-        sub(recent, t!("متن‌های اخیر (کلیک = کپی)", "Recent texts (click to copy)"));
-        add(mic, 200, t!("پیش‌فرض ویندوز", "Windows default"), !mics.contains(&c.mic), idle);
-        for (i, name) in mics.iter().enumerate() { add(mic, 201 + i, name, *name == c.mic, idle) }
-        sub(mic, t!("میکروفون", "Microphone"));
+        sub(m, recent, t!("متن‌های اخیر", "Recent texts"));
+
         for (i, k) in HOTKEYS.iter().enumerate() { add(keys, 10 + i, k.0, i == c.hotkey, true) }
-        sub(keys, t!("کلید میانبر", "Shortcut"));
-        let ui = menu::new();
+        sub(program, keys, t!("کلید میانبر", "Shortcut"));
         add(ui, 28, "فارسی", !c.english, true);
         add(ui, 29, "English", c.english, true);
-        sub(ui, if c.english { "Interface language (زبان برنامه)" } else { "زبان برنامه (Language)" });
-        line();
-        add(m, 22, t!("پنهان کردن دکمه", "Hide the button"), c.hidden, true);
-        add(m, 3, t!("اجرا هنگام روشن شدن ویندوز", "Start with Windows"), auto, true);
-        line();
-        match &release {
-            _ if downloading => add(m, 24, t!("در حال دانلود نسخهٔ جدید...", "Downloading the new version..."), false, false),
-            Some(v) => add(m, 26, &tf!("به‌روزرسانی به نسخهٔ {v}...", "Update to version {v}..."), false, true),
-            None => add(m, 24, t!("بررسی به‌روزرسانی", "Check for updates"), false, true),
+        sub(program, ui, if c.english { "Interface language (زبان برنامه)" } else { "زبان برنامه (Language)" });
+        line(program);
+        add(program, 22, t!("پنهان کردن دکمه", "Hide the button"), c.hidden, true);
+        add(program, 3, t!("اجرا هنگام روشن شدن ویندوز", "Start with Windows"), auto, true);
+        line(program);
+        if downloading || release.is_none() {
+            add(program, 24, if downloading { t!("در حال دانلود نسخهٔ جدید...", "Downloading the new version...") } else { t!("بررسی به‌روزرسانی", "Check for updates") }, false, !downloading);
         }
-        add(m, 25, t!("بررسی خودکار به‌روزرسانی", "Check for updates automatically"), c.update, true);
-        line();
-        add(m, 23, t!("درباره من", "About"), false, true);
+        add(program, 25, t!("بررسی خودکار به‌روزرسانی", "Check for updates automatically"), c.update, true);
+        line(program);
+        add(program, 23, t!("درباره من", "About"), false, true);
+        sub(m, program, t!("برنامه", "Program"));
+
+        line(m);
+        if let (Some(v), false) = (&release, downloading) { add(m, 26, &tf!("به‌روزرسانی به نسخهٔ {v}...", "Update to version {v}..."), false, true) }
         add(m, 4, t!("خروج", "Exit"), false, true);
         let mut p = Point::default();
         GetCursorPos(&mut p);
@@ -633,6 +644,7 @@ unsafe extern "system" fn wndproc(h: H, m: u32, w: usize, l: isize) -> isize {
                     Outcome::Files(saved, errors) => {
                         match &saved[..] {
                             [] => {}
+                            [one] if one.extension().is_some_and(|e| e == "srt") => reveal(one), // with the text beside it
                             [one] => open(one),
                             [first, ..] => open(first.parent().unwrap_or(first)), // several: their folder
                         }

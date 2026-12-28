@@ -215,8 +215,12 @@ fn rows(u: &Ui) -> Vec<Row> {
                 let (done, n) = (PROGRESS.load(Relaxed), FILE.load(Relaxed).max(1));
                 Progress(if s.files > 1 { tf!("تبدیل فایل {n} از {}: {}٪", "File {n} of {}: {}%", s.files, done / 10) } else { tf!("تبدیل فایل به متن: {}٪", "Turning the file into text: {}%", done / 10) }, done as f32 / 1000.0)
             } else { Drop(s.idle) },
-            Toggle('\u{E7F0}', t!("ساخت زیرنویس (SRT)", "Make subtitles (SRT)"), t!("کنار فایل متنی، فایل زیرنویس هم ساخته شود", "Saves a subtitle file beside the text"), c.srt, 21, s.idle),
-            Text(t!("متن کنار فایل اصلی با پسوند txt ذخیره می‌شود و فایل موجود بازنویسی نمی‌شود. زبان همان زبان گفتار برنامه است.", "The text is saved beside the file as txt, and never replaces a file. The language is your spoken language.")),
+            Toggle('\u{E7F0}', t!("ساخت زیرنویس (SRT)", "Make subtitles (SRT)"), t!("علاوه بر متن، یک فایل زیرنویس با پسوند srt هم ساخته شود", "Also saves a subtitle file (.srt), besides the text"), c.srt, 21, s.idle),
+            Text(if c.srt {
+                t!("متن با پسوند txt و زیرنویس با پسوند srt کنار فایل اصلی ذخیره می‌شوند و فایل موجود بازنویسی نمی‌شود. زبان همان زبان گفتار برنامه است.", "The text (.txt) and the subtitles (.srt) are saved beside the file and never replace a file. The language is your spoken language.")
+            } else {
+                t!("متن کنار فایل اصلی با پسوند txt ذخیره می‌شود و فایل موجود بازنویسی نمی‌شود. زبان همان زبان گفتار برنامه است.", "The text is saved beside the file as txt, and never replaces a file. The language is your spoken language.")
+            }),
         ],
         3 if s.history.is_empty() => vec![Empty(t!("هنوز متنی نیست. اولین ضبط شما اینجا دیده می‌شود.", "No text yet. Your first recording will appear here."))],
         3 => [Text(t!("برای کپی، روی هر متن کلیک کنید. متن‌ها فقط در حافظه‌اند و با خروج از برنامه پاک می‌شوند.", "Click a text to copy it. Texts are kept in memory only and are gone when you exit."))].into_iter()

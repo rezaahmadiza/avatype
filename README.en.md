@@ -46,7 +46,7 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/en/files-dark.png"><img src="docs/en/files.png" alt="The audio file page of the settings"></picture>
 
-- **Audio files to text:** drop audio, video or a Telegram or WhatsApp voice message on the button. The text is saved next to the file, with SRT subtitles if you like.
+- **Audio files to text:** drop audio, video or a Telegram or WhatsApp voice message on the button. The text is saved next to the file as `.txt`, and with "Make subtitles" on, also as `.srt`.
 
 <table>
 <tr>
