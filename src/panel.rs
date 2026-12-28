@@ -40,6 +40,9 @@ unsafe extern "system" fn proc_(h: H, m: u32, w: usize, l: isize) -> isize {
     }
 }
 
+/// Whether a window is open.
+pub fn busy() -> bool { !OPEN.get().is_null() }
+
 /// Shows the window until a button is pressed: its number from 1 (0: closed), and the check boxes. If one is open
 /// already, brings that to the front.
 pub fn show(caption: &str, items: &[Item], buttons: &[&str]) -> (usize, Vec<bool>) {
@@ -61,8 +64,7 @@ pub fn show(caption: &str, items: &[Item], buttons: &[&str]) -> (usize, Vec<bool
 
         let dpi = GetDpiForWindow(win).max(96) as i32;
         let px = |n: i32| n * dpi / 96;
-        let font = |size: i32, weight: i32| CreateFontW(-px(size), 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, wide("Segoe UI").as_ptr());
-        let (normal, large) = (font(15, 400), font(24, 600));
+        let (normal, large) = (crate::font::ui(px(14), false), crate::font::ui(px(22), true));
         let (width, pad) = (px(500), px(24));
         let dc = CreateCompatibleDC(null_mut());
         let measure = |f: H, s: &str, w: i32| {

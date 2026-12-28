@@ -52,6 +52,14 @@ const _: () = assert!(size_of::<KeyInput>() == 40);
     pub caption: *const u16, pub flags: u32, pub offset: u16, pub ext_offset: u16, pub ext: *const u16, pub data: isize,
     pub hook: H, pub template: *const u16, pub reserved: H, pub reserved2: u32, pub flags_ex: u32,
 }
+#[repr(C)] pub struct MenuInfo { pub size: u32, pub mask: u32, pub style: u32, pub max: u32, pub back: H, pub help: u32, pub data: usize }
+#[repr(C)] pub struct MenuItem {
+    pub size: u32, pub mask: u32, pub ty: u32, pub state: u32, pub id: u32, pub sub: H, pub on: H, pub off: H, pub data: usize,
+    pub text: *const u16, pub len: u32, pub bitmap: H,
+}
+#[repr(C)] pub struct MeasureItem { pub ty: u32, pub ctl: u32, pub id: u32, pub w: u32, pub h: u32, pub data: usize }
+#[repr(C)] pub struct DrawItem { pub ty: u32, pub ctl: u32, pub id: u32, pub action: u32, pub state: u32, pub item: H, pub dc: H, pub rect: Rect, pub data: usize }
+const _: () = assert!(size_of::<MenuInfo>() == 40 && size_of::<MenuItem>() == 80 && size_of::<MeasureItem>() == 32 && size_of::<DrawItem>() == 64);
 #[repr(C)] pub struct MouseTrack { pub size: u32, pub flags: u32, pub hwnd: H, pub time: u32 }
 /// NMLINK: the header and the parts used here.
 #[repr(C)] pub struct NotifyLink { pub from: H, pub id: usize, pub code: i32, pub mask: u32, pub index: i32, pub state: u32, pub state_mask: u32, pub item: [u16; 48], pub url: [u16; 2084] }
@@ -106,7 +114,8 @@ unsafe extern "system" {
     pub fn GetAsyncKeyState(vk: i32) -> i16;
     pub fn SendInput(n: u32, i: *const KeyInput, size: i32) -> u32;
     pub fn CreatePopupMenu() -> H;
-    pub fn AppendMenuW(m: H, f: u32, id: usize, s: *const u16) -> i32;
+    pub fn InsertMenuItemW(m: H, at: u32, by_place: i32, i: *const MenuItem) -> i32;
+    pub fn SetMenuInfo(m: H, i: *const MenuInfo) -> i32;
     pub fn TrackPopupMenu(m: H, f: u32, x: i32, y: i32, r: i32, h: H, rc: H) -> i32;
     pub fn DestroyMenu(m: H) -> i32;
     pub fn GetForegroundWindow() -> H;
@@ -139,6 +148,10 @@ unsafe extern "system" {
     pub fn GetStockObject(i: i32) -> H;
     pub fn CreateSolidBrush(c: u32) -> H;
     pub fn CreateFontW(h: i32, w: i32, e: i32, o: i32, weight: i32, i: u32, u: u32, s: u32, cs: u32, op: u32, cp: u32, q: u32, pf: u32, face: *const u16) -> H;
+    pub fn AddFontMemResourceEx(p: *const c_void, n: u32, r: H, count: *mut u32) -> H;
+    pub fn GetLayout(dc: H) -> u32;
+    pub fn OffsetRgn(r: H, x: i32, y: i32) -> i32;
+    pub fn FillRgn(dc: H, r: H, b: H) -> i32;
     pub fn SetTextColor(dc: H, c: u32) -> u32;
     pub fn SetBkMode(dc: H, m: i32) -> i32;
     pub fn DeleteDC(dc: H) -> i32;

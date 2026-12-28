@@ -6,8 +6,10 @@ mod audio;
 mod bubble;
 mod config;
 mod draw;
+mod font;
 mod live;
 mod media;
+mod menu;
 mod ogg;
 mod panel;
 mod settings;
@@ -272,6 +274,10 @@ fn report(hwnd: usize, o: Outcome) {
 }
 
 fn message(hwnd: H, text: &str) {
+    if !panel::busy() {
+        panel::show(TITLE, &[panel::Item::Title(TITLE), panel::Item::Text(text)], &["بستن"]);
+        return;
+    }
     // warning icon, topmost, right-to-left
     unsafe { MessageBoxW(hwnd, wide(text).as_ptr(), wide(TITLE).as_ptr(), 0x0014_0030 | 0x0008_0000) };
 }
@@ -404,12 +410,8 @@ fn menu(hwnd: H) {
     let Some(State { config: c, history, idle, file, release, downloading, auto, .. }) = state() else { return };
     let mics = audio::microphones();
     let cmd = unsafe {
-        let (m, keys, recent, mic) = (CreatePopupMenu(), CreatePopupMenu(), CreatePopupMenu(), CreatePopupMenu());
-        let add = |m: H, id: usize, text: &str, check: bool, enabled: bool| {
-            AppendMenuW(m, if check { 8 } else { 0 } | if enabled { 0 } else { 1 }, id, wide(&text.replace('&', "&&")).as_ptr());
-        };
-        let line = || AppendMenuW(m, 0x800, 0, null());
-        let sub = |s: H, text: &str| AppendMenuW(m, 0x10, s as usize, wide(text).as_ptr());
+        let (m, keys, recent, mic) = (menu::new(), menu::new(), menu::new(), menu::new());
+        let (add, line, sub) = (menu::add, || menu::line(m), |s: H, text: &str| menu::sub(m, s, text));
         add(m, 27, "تنظیمات...", false, true);
         line();
         add(m, 1, "فارسی", c.lang == Lang::Fa, idle);
@@ -453,10 +455,9 @@ fn menu(hwnd: H) {
         // a menu needs the focus to close properly: borrow it, then hand it back to the user's text field
         let before = GetForegroundWindow();
         SetForegroundWindow(hwnd);
-        let cmd = TrackPopupMenu(m, 0x8180, p.x, p.y, 0, hwnd, null_mut()); // return the command, no notify, RTL
+        let cmd = menu::track(m, 0x8000, p, hwnd); // right-to-left
         if !before.is_null() { SetForegroundWindow(before); }
-        DestroyMenu(m); // and its submenus
-        cmd as usize
+        cmd
     };
     command(hwnd, cmd, &history, &mics);
     settings::refresh();
@@ -536,6 +537,7 @@ fn dropped(d: H) -> Vec<PathBuf> {
 unsafe extern "system" fn wndproc(h: H, m: u32, w: usize, l: isize) -> isize {
     unsafe {
         let cursor = || { let mut p = Point::default(); GetCursorPos(&mut p); p };
+        if menu::message(h, m, l) { return 1 }
         match m {
             0x0021 => return 3, // WM_MOUSEACTIVATE: MA_NOACTIVATE, the text field keeps the focus
             0x0201 | 0x0203 => { // left button down

@@ -75,7 +75,7 @@ fn put(desktop: bool, autostart: bool) -> Result<(), String> {
     std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&new, &bytes)).map_err(|e| format!("{failed}\n{e}"))?;
     for n in [NAME, OLD] { close_running(n) } // only now, when the new version is ready
     retry(&failed, || std::fs::rename(&new, &exe))?;
-    std::fs::write(dir.join("LICENSE.txt"), include_str!("../LICENSE")).map_err(|e| format!("{failed}\n{e}"))?;
+    std::fs::write(dir.join("LICENSE.txt"), concat!(include_str!("../LICENSE"), "\n\nThe font Vazirmatn, carried in the program:\n\n", include_str!("../fonts/OFL.txt"))).map_err(|e| format!("{failed}\n{e}"))?;
 
     if let Some(s) = shortcut(NAME, START_MENU) { make_shortcut(&s, &exe)? }
     if let Some(s) = shortcut(NAME, DESKTOP) {

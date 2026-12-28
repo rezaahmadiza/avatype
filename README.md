@@ -1,46 +1,92 @@
-# AvaType | آواتایپ
+<div align="center">
 
-دکمهٔ شناور میکروفون برای ویندوز (۶۴ بیتی): حرف بزنید تا متنش در فیلد جاری تایپ شود.
-تشخیص گفتار با [tinyasr](https://github.com/dkaraush/tinyasr) روی همین کامپیوتر و بدون اینترنت انجام می‌شود.
+![AvaType: حرف بزنید، نوشته می‌شود](docs/hero.png)
 
-**[دانلود فایل نصب](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType-Setup.exe)** | [نسخهٔ بدون نصب](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType.exe) | [همهٔ نسخه‌ها](https://github.com/rezaahmadiza/avatype/releases)
+**فارسی** | [English](README.en.md)
 
-تهیه و برنامه‌نویسی: رضا احمدی - [rezaahmadi.ir](https://rezaahmadi.ir)
+[![آخرین نسخه](https://img.shields.io/github/v/release/rezaahmadiza/avatype?label=version&color=1f63cc)](https://github.com/rezaahmadiza/avatype/releases/latest)
+![Windows 64-bit](https://img.shields.io/badge/Windows-64--bit-243a63)
+[![GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-243a63)](LICENSE)
 
-نام این برنامه تا نسخهٔ ۱٫۱٫۱ VoiceTyper بود. نسخهٔ نصب‌شدهٔ قبلی خودش به AvaType به‌روز می‌شود و تنظیمات و واژه‌نامه حفظ می‌شوند.
+### [⬇ دانلود AvaType برای ویندوز](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType-Setup.exe)
 
-## In English
+[نسخهٔ بدون نصب](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType.exe) | [همهٔ نسخه‌ها](https://github.com/rezaahmadiza/avatype/releases)
 
-AvaType is a floating microphone button for Windows (64-bit). Click it or press **Ctrl+Shift+Space**, speak Persian or English, and
-click again: the text is typed into the field you are in. Speech is recognized on your own computer, without the internet.
-It also types while you speak, and turns audio files into text or SRT subtitles.
+</div>
 
-**[Download the installer](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType-Setup.exe)** (no administrator needed).
-To type English, right-click the button and choose English as the language. The menus are in Persian for now.
-The program was called VoiceTyper up to 1.1.1; installed copies update themselves. Made by Reza Ahmadi, [rezaahmadi.ir](https://rezaahmadi.ir).
+<div dir="rtl">
 
-## استفاده
+**AvaType (آواتایپ)** یک دکمهٔ شناور میکروفون برای ویندوز است. روی آن کلیک کنید، فارسی یا انگلیسی حرف بزنید، و متن همان‌جا که مکان‌نما قرار دارد نوشته می‌شود: Word، مرورگر، تلگرام یا هر برنامهٔ دیگر.
 
-1. `AvaType-Setup.exe` را اجرا و برنامه را نصب کنید (دسترسی مدیر لازم نیست). فایل امضای دیجیتال ندارد؛ اگر ویندوز هشدار SmartScreen داد: More info ← Run anyway.
-2. مکان‌نما را در فیلد متنی بگذارید.
-3. روی دکمه کلیک کنید یا **Ctrl+Shift+Space** را بزنید. دکمه قرمز می‌شود؛ حرف بزنید.
-4. دوباره کلیک کنید یا کلید را بزنید. متن در فیلدی که همان لحظه فعال است تایپ می‌شود.
+- **صدای شما جایی فرستاده نمی‌شود.** تشخیص گفتار روی همین کامپیوتر و بدون اینترنت انجام می‌شود.
+- **رایگان و متن‌باز**، بدون حساب کاربری و بدون نیاز به دسترسی مدیر.
+- **فارسی درست:** نیم‌فاصله، علامت‌های فارسی و عددها خودکار اصلاح می‌شوند.
+
+## شروع در سه قدم
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/idle.png" width="88" alt="دکمهٔ آماده"><br><b>۱. کلیک کنید</b><br>مکان‌نما را در متن بگذارید و روی دکمه کلیک کنید، یا <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> را بزنید.</td>
+<td align="center" width="33%"><img src="docs/recording.png" width="88" alt="در حال ضبط"><br><b>۲. حرف بزنید</b><br>دکمه قرمز می‌شود. برای پایان، دوباره کلیک کنید یا کلید را بزنید.</td>
+<td align="center" width="33%"><img src="docs/processing.png" width="88" alt="در حال تبدیل"><br><b>۳. متن نوشته می‌شود</b><br>متن در فیلدی که همان لحظه فعال است تایپ می‌شود.</td>
+</tr>
+</table>
+
+> [!NOTE]
+> فایل نصب امضای دیجیتال ندارد. اگر ویندوز هشدار SmartScreen داد، **More info** و بعد **Run anyway** را بزنید.
+
+## امکانات
+
+### تایپ صوتی، با متن مرتب
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/dictation-dark.png"><img src="docs/dictation.png" alt="صفحهٔ تایپ صوتی در تنظیمات"></picture>
+
+- **تایپ همزمان:** هر کلمه همان موقع که حرف می‌زنید نوشته می‌شود.
+- **فرمان‌های صوتی:** بگویید «نقطه»، «ویرگول»، «علامت سؤال» یا «خط بعد».
+- **اصلاح خودکار:** «بیست و پنج کتاب ها» می‌شود «۲۵ کتاب‌ها».
+- **واژه‌نامهٔ شخصی:** اسم‌ها و اصطلاحات خودتان را اضافه کنید تا بهتر تشخیص داده شوند.
+
+### فایل صوتی و ویس به متن
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/files-dark.png"><img src="docs/files.png" alt="صفحهٔ فایل صوتی در تنظیمات"></picture>
+
+صدا، ویدیو یا ویس تلگرام و واتساپ را روی دکمه یا پنجرهٔ تنظیمات رها کنید. متن کنار فایل ذخیره می‌شود و اگر بخواهید زیرنویس SRT هم ساخته می‌شود.
+
+### همه‌چیز دم دست
+
+<table>
+<tr>
+<td width="68%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/general-dark.png"><img src="docs/general.png" alt="صفحهٔ عمومی در تنظیمات"></picture></td>
+<td width="32%"><img src="docs/menu.png" alt="منوی راست‌کلیک"></td>
+</tr>
+<tr>
+<td align="center">پنجرهٔ تنظیمات، روشن یا تیره مطابق ویندوز</td>
+<td align="center">منوی راست‌کلیک</td>
+</tr>
+</table>
+
+## راهنمای کامل
+
+<details>
+<summary><b>دکمه، منو و تنظیمات</b></summary>
 
 - **جابه‌جایی:** دکمه را با ماوس بکشید.
 - **راست‌کلیک** روی دکمه یا آیکون کنار ساعت: همهٔ امکانات و تنظیمات.
-- **پنجرهٔ تنظیمات:** راست‌کلیک ← «تنظیمات...»، یا اجرای دوبارهٔ برنامه وقتی باز است. همان گزینه‌های منو در پنج صفحه؛ فایل صوتی را هم می‌توان روی آن رها کرد. روشن یا تیره بودنش مطابق ویندوز است و با کیبورد (Tab، Space، Esc) هم کار می‌کند.
+- **پنجرهٔ تنظیمات:** راست‌کلیک ← «تنظیمات...»، یا اجرای دوبارهٔ برنامه وقتی باز است. با کیبورد (Tab، Space، Esc) هم کار می‌کند.
 - **آیکون کنار ساعت:** کلیک روی آن دکمه را پنهان یا آشکار می‌کند. دکمهٔ پنهان هنگام ضبط خودش ظاهر می‌شود.
 - **متن‌های اخیر:** ۱۵ متن آخر؛ کلیک روی هرکدام آن را کپی می‌کند. فقط در حافظه‌اند و با خروج از برنامه پاک می‌شوند.
-- **میکروفون:** انتخاب میکروفون. اگر وصل نباشد، پیش‌فرض ویندوز استفاده می‌شود.
+- **میکروفون:** اگر میکروفون انتخاب‌شده وصل نباشد، پیش‌فرض ویندوز استفاده می‌شود.
 - **پایان ضبط:** کلیک در ۰٫۶ ثانیهٔ اول نادیده گرفته می‌شود تا دوبار کلیک ضبط را قطع نکند.
 - **دکمهٔ خاکستری با خط:** گفتاری شنیده نشد.
 
-ویندوز اجازه نمی‌دهد برنامهٔ عادی در پنجره‌ای که Run as administrator شده تایپ کند؛
-برای آن پنجره‌ها AvaType را هم با Run as administrator اجرا کنید.
+ویندوز اجازه نمی‌دهد برنامهٔ عادی در پنجره‌ای که Run as administrator شده تایپ کند؛ برای آن پنجره‌ها AvaType را هم با Run as administrator اجرا کنید.
 
 تنظیمات در `%LOCALAPPDATA%\AvaType\config.txt` ذخیره می‌شود. صدا روی دیسک ذخیره نمی‌شود، مگر در حالت عیب‌یابی.
 
-## فرمان‌های صوتی و اصلاح خودکار
+</details>
+
+<details>
+<summary><b>فرمان‌های صوتی و اصلاح خودکار</b></summary>
 
 | بگویید | نوشته می‌شود |
 |---|---|
@@ -50,64 +96,84 @@ The program was called VoiceTyper up to 1.1.1; installed copies update themselve
 | پاراگراف بعد، پاراگراف جدید | یک خط خالی |
 
 انگلیسی: comma، full stop، question mark، exclamation mark، new line، new paragraph.
+
 «نقطه» در ترکیب‌هایی مثل «نقطه ضعف» و «این نقطه» کلمه می‌ماند. در تبدیل فایل، فرمان‌ها اجرا نمی‌شوند.
 
-اصلاح خودکار: نیم‌فاصله (می‌خواهم، کتاب‌ها، بزرگ‌ترین)، ی و ک فارسی، علامت‌های فارسی، و عددها («بیست و پنج» ← ۲۵).
-عددهای تک‌کلمه‌ای تا ده، «صد» و «هزار» به حروف می‌مانند. هر دو قابلیت از منو خاموش می‌شوند.
+اصلاح خودکار: نیم‌فاصله (می‌خواهم، کتاب‌ها، بزرگ‌ترین)، ی و ک فارسی، علامت‌های فارسی، و عددها («بیست و پنج» ← ۲۵). عددهای تک‌کلمه‌ای تا ده، «صد» و «هزار» به حروف می‌مانند. هر دو قابلیت خاموش می‌شوند.
 
-## واژه‌نامه
+</details>
+
+<details>
+<summary><b>واژه‌نامه</b></summary>
 
 راست‌کلیک ← «واژه‌نامه...». هر خط یا یک اسم و اصطلاح است تا بهتر تشخیص داده شود (تا ۶۴ خط)، یا یک جایگزینی قطعی:
 
     پاستور
     کلود کد => Claude Code
 
-## تایپ همزمان (Realtime)
+</details>
 
-راست‌کلیک ← «تایپ همزمان با حرف زدن». متن هنگام حرف زدن در حباب کنار دکمه دیده می‌شود و هر کلمه وقتی قطعی شد در فیلد
-تایپ می‌شود. کلمهٔ تایپ‌شده دیگر اصلاح نمی‌شود، پس دقت حالت عادی (متن بعد از پایان ضبط) کمی بیشتر است.
-تا پایان ضبط در همان فیلد بمانید: متن همیشه به فیلد فعال می‌رود.
+<details>
+<summary><b>تایپ همزمان (Realtime)</b></summary>
 
-## تبدیل فایل صوتی
+راست‌کلیک ← «تایپ همزمان با حرف زدن». متن هنگام حرف زدن در حباب کنار دکمه دیده می‌شود و هر کلمه وقتی قطعی شد در فیلد تایپ می‌شود. کلمهٔ تایپ‌شده دیگر اصلاح نمی‌شود، پس دقت حالت عادی (متن بعد از پایان ضبط) کمی بیشتر است. تا پایان ضبط در همان فیلد بمانید: متن همیشه به فیلد فعال می‌رود.
 
-راست‌کلیک ← «تبدیل فایل صوتی به متن...». زبان همان زبان انتخاب‌شده در منو است. متن کنار فایل با پسوند `txt` ذخیره و باز
-می‌شود (فایل موجود بازنویسی نمی‌شود). چند فایل را با هم انتخاب کنید یا روی دکمه بکشید؛ در پایان پوشهٔ آن‌ها باز می‌شود.
-با گزینهٔ «زیرنویس (SRT)» فایل زیرنویس هم ساخته می‌شود. پیشرفت دور دکمه دیده می‌شود و از همان منو می‌توان لغو کرد.
+</details>
+
+<details>
+<summary><b>تبدیل فایل صوتی</b></summary>
+
+زبان همان زبان انتخاب‌شده در برنامه است. متن کنار فایل با پسوند `txt` ذخیره و باز می‌شود (فایل موجود بازنویسی نمی‌شود). چند فایل را هم می‌توان با هم داد؛ در پایان پوشهٔ آن‌ها باز می‌شود. پیشرفت دور دکمه دیده می‌شود و می‌توان لغو کرد.
+
 آزموده‌شده: mp3، m4a، wma، flac، wav، webm، mp4 و ویس تلگرام/واتساپ (ogg/oga با Opus). بقیه به رمزگشاهای ویندوز بستگی دارد.
 
-## به‌روزرسانی و حذف
+</details>
 
-برنامه روزی یک بار نسخهٔ جدید را در گیت‌هاب بررسی می‌کند و خبر می‌دهد؛ بدون تأیید شما چیزی نصب نمی‌شود. بررسی دستی و خاموش
-کردن بررسی خودکار در منوی راست‌کلیک است. در این بررسی صدا یا متنی فرستاده نمی‌شود. فایل دانلودشده با SHA-256 سنجیده می‌شود.
-تنظیمات و واژه‌نامه حفظ می‌شوند. به‌روزرسانی نسخهٔ بدون نصب، برنامه را نصب می‌کند.
+<details>
+<summary><b>به‌روزرسانی و حذف</b></summary>
+
+برنامه روزی یک بار نسخهٔ جدید را در گیت‌هاب بررسی می‌کند و خبر می‌دهد؛ بدون تأیید شما چیزی نصب نمی‌شود. بررسی خودکار را می‌توان خاموش کرد. در این بررسی صدا یا متنی فرستاده نمی‌شود. فایل دانلودشده با SHA-256 سنجیده می‌شود. تنظیمات و واژه‌نامه حفظ می‌شوند. به‌روزرسانی نسخهٔ بدون نصب، برنامه را نصب می‌کند.
+
+نام این برنامه تا نسخهٔ ۱٫۱٫۱ VoiceTyper بود. نسخهٔ نصب‌شدهٔ قبلی خودش به AvaType به‌روز می‌شود.
 
 حذف: تنظیمات ویندوز ← Apps ← AvaType.
 
-## عیب‌یابی
+</details>
 
-اگر متن ناقص بود، برنامه را ببندید و با `AvaType.exe --debug` اجرا کنید. آخرین صدای ضبط‌شده (`last.wav`) و
-نتیجه‌ها (`log.txt`) در `%LOCALAPPDATA%\AvaType\debug` می‌مانند. بعد از کار، این پوشه را پاک کنید.
+<details>
+<summary><b>عیب‌یابی</b></summary>
 
-## ساخت
+اگر متن ناقص بود، برنامه را ببندید و با `AvaType.exe --debug` اجرا کنید. آخرین صدای ضبط‌شده (`last.wav`) و نتیجه‌ها (`log.txt`) در `%LOCALAPPDATA%\AvaType\debug` می‌مانند. بعد از کار، این پوشه را پاک کنید.
+
+</details>
+
+<details>
+<summary><b>ساخت از کد و انتشار</b></summary>
 
 با Rust (‏`x86_64-pc-windows-gnu`):
 
     cargo build --release
+    cargo test --release
 
 آزمایش بدون میکروفون (`--input` فقط WAV شانزده کیلوهرتز، تک‌کاناله، ۱۶ بیتی می‌گیرد):
 
-    cargo test --release
     avatype --transcribe audio.mp3 fa out.txt
     avatype --transcribe audio.mp3 fa out.txt live
     avatype --transcribe audio.mp3 fa out.srt srt
     avatype --input in.wav
 
-انتشار نسخهٔ جدید: `version` را در `Cargo.toml` بالا ببرید، تغییرات را commit و push کنید و `release.ps1` را اجرا کنید.
-برنامه‌های نصب‌شده آن را پیدا می‌کنند. هر نسخه فایل `VoiceTyper-Setup.exe` را هم دارد، چون نسخهٔ ۱٫۱٫۱ و قبل‌تر برای به‌روزرسانی همین نام را دانلود
-می‌کنند. به همین دلیل ریپازیتوری دیگری با نام `voicetyper` نسازید: آدرس قبلی به این‌جا هدایت می‌شود.
+انتشار نسخهٔ جدید: `version` را در `Cargo.toml` بالا ببرید، تغییرات را commit و push کنید و `release.ps1` را اجرا کنید. برنامه‌های نصب‌شده آن را پیدا می‌کنند. هر نسخه فایل `VoiceTyper-Setup.exe` را هم دارد، چون نسخهٔ ۱٫۱٫۱ و قبل‌تر برای به‌روزرسانی همین نام را دانلود می‌کنند. به همین دلیل ریپازیتوری دیگری با نام `voicetyper` نسازید: آدرس قبلی به این‌جا هدایت می‌شود.
 
 `vendor/tinyasr` کد کتابخانه از کامیت `39021c5` است و `models/` مدل‌های بازشدهٔ همان ریپازیتوری.
 
-## مجوز
+</details>
 
-GPL-3.0-or-later، مثل tinyasr. اگر برنامه را به کسی می‌دهید، سورس آن را هم در دسترسش بگذارید.
+## سازنده و مجوز
+
+تهیه و برنامه‌نویسی: **رضا احمدی** | [rezaahmadi.ir](https://rezaahmadi.ir)
+
+این برنامه از کتابخانهٔ تشخیص گفتار [tinyasr](https://github.com/dkaraush/tinyasr) و فونت [وزیرمتن](https://github.com/rastikerdar/vazirmatn) ([مجوز OFL](fonts/OFL.txt)) استفاده می‌کند. مجوز برنامه GPL-3.0-or-later است: اگر آن را به کسی می‌دهید، سورس آن را هم در دسترسش بگذارید.
+
+ایراد یا پیشنهادی دارید؟ [در گیت‌هاب بنویسید](https://github.com/rezaahmadiza/avatype/issues).
+
+</div>

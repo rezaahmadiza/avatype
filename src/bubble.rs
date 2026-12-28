@@ -7,14 +7,12 @@ thread_local!(static TEXT: RefCell<Vec<u16>> = const { RefCell::new(Vec::new()) 
 
 pub struct Bubble { hwnd: H, shown: String }
 
-fn font(dpi: i32) -> H { unsafe { CreateFontW(-15 * dpi / 96, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, wide("Segoe UI").as_ptr()) } }
-
 /// Draws (or with 0x400 measures) the text: wrapped, right-to-left if it has Persian letters.
 fn text(dc: H, r: &mut Rect, dpi: i32, extra: u32) {
     TEXT.with_borrow(|t| unsafe {
         if t.is_empty() { return } // painted once before it has text; DrawText reads even an empty string's pointer
         let rtl = t.iter().any(|c| (0x600..0x700).contains(c));
-        let (f, n) = (font(dpi), t.len() as i32);
+        let (f, n) = (crate::font::ui(15 * dpi / 96, false), t.len() as i32);
         let old = SelectObject(dc, f);
         DrawTextW(dc, t.as_ptr(), n, r, 0x810 | extra | if rtl { 0x2_0002 } else { 0 }); // no prefix, word break
         SelectObject(dc, old);

@@ -1,2 +1,4 @@
 *.tzf binary
 *.onnx binary
+*.ttf binary
+*.png binary

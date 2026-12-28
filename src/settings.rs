@@ -4,7 +4,7 @@ use crate::about::{AUTHOR, SITE, VERSION};
 use crate::asr::{FILE, Lang, PROGRESS};
 use crate::draw::{self, Look};
 use crate::win::*;
-use crate::{HOTKEYS, State};
+use crate::{HOTKEYS, State, menu};
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::Ordering::Relaxed;
@@ -41,10 +41,8 @@ const DARK: Theme = Theme { back: 0x12161D, card: 0x1D232E, line: 0x2D3646, text
 struct Fonts { title: H, strong: H, normal: H, small: H, icon: H, large: H }
 impl Fonts {
     fn new(s: f32) -> Fonts {
-        let f = |size: f32, weight: i32, face: &str| unsafe { CreateFontW(-(size * s).round() as i32, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, 5, 0, wide(face).as_ptr()) };
-        const UI: &str = "Segoe UI";
-        const ICONS: &str = "Segoe MDL2 Assets";
-        Fonts { title: f(23.0, 600, UI), strong: f(15.0, 600, UI), normal: f(14.0, 400, UI), small: f(12.5, 400, UI), icon: f(17.0, 400, ICONS), large: f(34.0, 400, ICONS) }
+        let (px, ui, icons) = (|size: f32| (size * s).round() as i32, crate::font::ui, crate::font::icons);
+        Fonts { title: ui(px(21.0), true), strong: ui(px(14.0), true), normal: ui(px(13.5), false), small: ui(px(12.0), false), icon: icons(px(17.0)), large: icons(px(34.0)) }
     }
 }
 impl Drop for Fonts {
@@ -159,7 +157,7 @@ impl Canvas {
     fn text(&self, font: H, s: &str, a: Area, color: u32, flags: u32) -> i32 {
         if s.is_empty() { return 0 }
         let rtl = s.chars().any(|c| ('\u{600}'..'\u{700}').contains(&c));
-        let one = if flags & 0x10 == 0 { 0x8024 } else { 0 }; // one line, centered, with an ellipsis
+        let one = if flags & 0x10 == 0 { 0x8124 } else { 0 }; // one line, centered, with an ellipsis, may be higher than its place
         let mut r = self.rect(a);
         unsafe {
             let old = SelectObject(self.dc, font);
@@ -205,7 +203,7 @@ fn rows(u: &Ui) -> Vec<Row> {
                 Progress(if s.files > 1 { format!("تبدیل فایل {n} از {}: {}٪", s.files, done / 10) } else { format!("تبدیل فایل به متن: {}٪", done / 10) }, done as f32 / 1000.0)
             } else { Drop(s.idle) },
             Toggle('\u{E7F0}', "ساخت زیرنویس (SRT)", "کنار فایل متنی، فایل زیرنویس هم ساخته شود", c.srt, 21, s.idle),
-            Text("متن کنار فایل اصلی با پسوند txt ذخیره می‌شود و فایل موجود بازنویسی نمی‌شود. زبان همان زبان گفتار در صفحهٔ «عمومی» است."),
+            Text("متن کنار فایل اصلی با پسوند txt ذخیره می‌شود و فایل موجود بازنویسی نمی‌شود. زبان همان زبان گفتار برنامه است."),
         ],
         3 if s.history.is_empty() => vec![Empty("هنوز متنی نیست. اولین ضبط شما اینجا دیده می‌شود.")],
         3 => [Text("برای کپی، روی هر متن کلیک کنید. متن‌ها فقط در حافظه‌اند و با خروج از برنامه پاک می‌شوند.")].into_iter()
@@ -503,13 +501,11 @@ fn paint(h: H) {
 fn popup(h: H, act: Act, items: &[(usize, String, bool)]) -> usize {
     let Some(r) = ui(|u| u.hits.iter().find(|x| x.1 == act).map(|x| x.0)).flatten() else { return 0 };
     unsafe {
-        let m = CreatePopupMenu();
-        for (id, name, on) in items { AppendMenuW(m, if *on { 8 } else { 0 }, *id, wide(&name.replace('&', "&&")).as_ptr()); }
+        let m = menu::new();
+        for (id, name, on) in items { menu::add(m, *id, name, *on, true) }
         let mut p = Point { x: r.l, y: r.b + 4 };
         ClientToScreen(h, &mut p);
-        let cmd = TrackPopupMenu(m, 0x180, p.x, p.y, 0, h, null_mut()); // return the command, no notify
-        DestroyMenu(m);
-        cmd as usize
+        menu::track(m, 0, p, h)
     }
 }
 
@@ -538,6 +534,7 @@ unsafe extern "system" fn proc_(h: H, m: u32, w: usize, l: isize) -> isize {
     unsafe {
         let (x, y) = (l as i16 as i32, (l >> 16) as i16 as i32);
         let again = || { InvalidateRect(h, null(), 0); };
+        if menu::message(h, m, l) { return 1 }
         match m {
             0x000F => paint(h),
             0x0014 => return 1, // WM_ERASEBKGND: all is painted
