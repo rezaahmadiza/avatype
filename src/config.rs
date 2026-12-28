@@ -25,7 +25,18 @@ impl Default for Config {
     }
 }
 
-pub fn dir() -> PathBuf { PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("VoiceTyper") }
+pub fn dir() -> PathBuf { PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("AvaType") }
+
+/// Takes over the settings and word list of the program's old name. What is already here stays.
+pub fn adopt() {
+    let (old, new) = (dir().with_file_name(crate::setup::OLD), dir());
+    if !old.is_dir() { return }
+    let _ = std::fs::create_dir_all(&new);
+    for f in ["config.txt", "words.txt", "debug"] {
+        if !new.join(f).exists() { let _ = std::fs::rename(old.join(f), new.join(f)); }
+    }
+    let _ = std::fs::remove_dir(old); // only if it is empty now
+}
 
 impl Config {
     pub fn load() -> Config { Config::parse(&std::fs::read_to_string(dir().join("config.txt")).unwrap_or_default()) }

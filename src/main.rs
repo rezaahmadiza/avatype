@@ -1,5 +1,5 @@
 #![windows_subsystem = "windows"]
-//! VoiceTyper: a floating microphone button that types what you say into the focused text field.
+//! AvaType: a floating microphone button that types what you say into the focused text field.
 mod about;
 mod asr;
 mod audio;
@@ -27,7 +27,7 @@ use std::sync::{Arc, atomic::{AtomicBool, Ordering::Relaxed}, mpsc::{Sender, cha
 use std::time::{Duration, Instant};
 use win::*;
 
-const TITLE: &str = "VoiceTyper";
+const TITLE: &str = "AvaType";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const HKCU: H = 0x8000_0001u32 as i32 as isize as H;
 const WM_OUTCOME: u32 = 0x8001;
@@ -310,12 +310,13 @@ fn type_text(text: &str) {
 }
 
 /// The command Windows runs at sign-in, if any.
-fn autostart_path() -> Option<String> {
+fn autostart_path(name: &str) -> Option<String> {
     let (mut b, mut n) = ([0u16; 1024], 2048u32);
-    let r = unsafe { RegGetValueW(HKCU, wide(RUN_KEY).as_ptr(), wide(TITLE).as_ptr(), 2, null_mut(), b.as_mut_ptr().cast(), &mut n) };
+    let r = unsafe { RegGetValueW(HKCU, wide(RUN_KEY).as_ptr(), wide(name).as_ptr(), 2, null_mut(), b.as_mut_ptr().cast(), &mut n) };
     (r == 0).then(|| String::from_utf16_lossy(b.split(|&c| c == 0).next().unwrap_or(&[])))
 }
-fn autostart() -> bool { autostart_path().is_some() }
+fn autostart() -> bool { autostart_path(TITLE).is_some() }
+fn remove_autostart(name: &str) { unsafe { RegDeleteKeyValueW(HKCU, wide(RUN_KEY).as_ptr(), wide(name).as_ptr()) }; }
 fn set_autostart(on: bool, exe: &std::path::Path) {
     let (key, name) = (wide(RUN_KEY), wide(TITLE));
     unsafe {
@@ -353,7 +354,7 @@ fn edit_words() {
     let p = asr::vocab_path();
     if !p.exists() {
         let _ = std::fs::create_dir_all(config::dir());
-        let _ = std::fs::write(&p, "# واژه‌نامهٔ VoiceTyper. بعد از ذخیره، از ضبط بعدی اعمال می‌شود.\r\n#\r\n# هر خط یک اسم یا اصطلاح، تا بهتر تشخیص داده شود (تا ۶۴ خط):\r\n# پاستور\r\n#\r\n# یا یک جایگزینی، برای چیزی که همیشه اشتباه نوشته می‌شود:\r\n# کلود کد => Claude Code\r\n\r\n");
+        let _ = std::fs::write(&p, "# واژه‌نامهٔ AvaType. بعد از ذخیره، از ضبط بعدی اعمال می‌شود.\r\n#\r\n# هر خط یک اسم یا اصطلاح، تا بهتر تشخیص داده شود (تا ۶۴ خط):\r\n# پاستور\r\n#\r\n# یا یک جایگزینی، برای چیزی که همیشه اشتباه نوشته می‌شود:\r\n# کلود کد => Claude Code\r\n\r\n");
     }
     unsafe { ShellExecuteW(null_mut(), null(), wide("notepad.exe").as_ptr(), wide(&format!("\"{}\"", p.display())).as_ptr(), null(), 1) };
 }
@@ -687,7 +688,7 @@ fn main() {
     let debug = args.iter().any(|a| a == "--debug");
     let input = args.iter().position(|a| a == "--input").and_then(|i| args.get(i + 1)).map(PathBuf::from);
     unsafe {
-        CreateMutexW(null_mut(), 0, wide("Local\\VoiceTyper.single").as_ptr());
+        CreateMutexW(null_mut(), 0, wide("Local\\AvaType.single").as_ptr());
         if GetLastError() == 183 { // already running: show its settings
             AllowSetForegroundWindow(u32::MAX);
             PostMessageW(FindWindowW(wide(TITLE).as_ptr(), wide(TITLE).as_ptr()), WM_SETTINGS, 0, 0);
@@ -695,6 +696,8 @@ fn main() {
         }
         SetProcessDpiAwarenessContext(-4);
 
+        setup::close_running(setup::OLD); // or there would be two buttons, and it would save its settings again
+        config::adopt();
         let mut config = Config::load();
         if config.hotkey >= HOTKEYS.len() { config.hotkey = 0 }
         let (lang, hotkey) = (config.lang, config.hotkey);

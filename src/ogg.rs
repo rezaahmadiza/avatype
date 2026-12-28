@@ -50,7 +50,7 @@ pub fn to_webm(ogg: &[u8]) -> Option<Vec<u8>> {
     let audio = &pk[2..];
     let total: u64 = audio.iter().map(|p| samples(p)).sum();
     let mut out = el(0x1A45DFA3, &[num(0x4286, 1), num(0x42F7, 1), num(0x42F2, 4), num(0x42F3, 8), el(0x4282, b"webm"), num(0x4287, 4), num(0x4285, 2)].concat());
-    let info = el(0x1549A966, &[num(0x2AD7B1, 1_000_000), el(0x4489, &(total as f64 / 48.0).to_be_bytes()), el(0x4D80, b"VoiceTyper"), el(0x5741, b"VoiceTyper")].concat());
+    let info = el(0x1549A966, &[num(0x2AD7B1, 1_000_000), el(0x4489, &(total as f64 / 48.0).to_be_bytes()), el(0x4D80, b"AvaType"), el(0x5741, b"AvaType")].concat());
     let sound = el(0xE1, &[el(0xB5, &48000f64.to_be_bytes()), num(0x9F, channels)].concat());
     let track = el(0xAE, &[num(0xD7, 1), num(0x73C5, 1), num(0x83, 2), el(0x86, b"A_OPUS"), num(0x56AA, skip * 1_000_000 / 48), num(0x56BB, 80_000_000), el(0x63A2, head), sound].concat());
     let mut segment = [info, el(0x1654AE6B, &track)].concat();

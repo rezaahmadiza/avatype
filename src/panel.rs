@@ -49,7 +49,7 @@ pub fn show(caption: &str, items: &[Item], buttons: &[&str]) -> (usize, Vec<bool
             return (0, Vec::new());
         }
         InitCommonControlsEx(&[8, 0x8000 | 0x4000]); // links, standard controls
-        let (inst, class) = (GetModuleHandleW(null()), wide("VoiceTyperPanel"));
+        let (inst, class) = (GetModuleHandleW(null()), wide("AvaTypePanel"));
         RegisterClassW(&WndClass { style: 0, proc_, cls_extra: 0, wnd_extra: 0, inst, icon: LoadIconW(inst, 1 as *const u16),
             cursor: LoadCursorW(null_mut(), 32512 as *const u16), brush: GetStockObject(0), menu: null(), name: class.as_ptr() });
         const STYLE: u32 = 0x00C8_0000; // caption, close button

@@ -4,7 +4,7 @@ use crate::win::*;
 use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 
-pub const PROJECT: &str = "https://github.com/rezaahmadiza/voicetyper";
+pub const PROJECT: &str = "https://github.com/rezaahmadiza/avatype";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release { pub version: String, sha256: String }
@@ -25,14 +25,14 @@ pub fn check() -> Result<Option<Release>, String> {
     Ok(newer(&r.version, crate::about::VERSION).then_some(r))
 }
 
-fn file() -> PathBuf { std::env::temp_dir().join("VoiceTyper-Setup.exe") }
+fn file() -> PathBuf { std::env::temp_dir().join("AvaType-Setup.exe") }
 
-/// Removes the installer of the last update.
-pub fn clean() { let _ = std::fs::remove_file(file()); }
+/// Removes the installer of the last update; 1.1.1 and older saved it under the old name.
+pub fn clean() { for f in [file(), file().with_file_name("VoiceTyper-Setup.exe")] { let _ = std::fs::remove_file(f); } }
 
 /// Downloads the installer and makes sure it is the one that was published. `progress`: percent.
 pub fn download(r: &Release, progress: &dyn Fn(u32)) -> Result<PathBuf, String> {
-    let b = get(&format!("{PROJECT}/releases/download/v{}/VoiceTyper-Setup.exe", r.version), 500_000_000, progress)?;
+    let b = get(&format!("{PROJECT}/releases/download/v{}/AvaType-Setup.exe", r.version), 500_000_000, progress)?;
     if sha256(&b) != r.sha256 { return Err("فایل دانلودشده سالم نبود. دوباره امتحان کنید.".into()) }
     std::fs::write(file(), b).map_err(|e| e.to_string())?;
     Ok(file())
@@ -54,7 +54,7 @@ fn get(url: &str, max: usize, progress: &dyn Fn(u32)) -> Result<Vec<u8>, String>
     unsafe {
         let fail = || format!("ارتباط با گیت‌هاب برقرار نشد (کد {}).\nاینترنت یا فیلترشکن را بررسی کنید.", GetLastError());
         let some = |h: H| if h.is_null() { Err(fail()) } else { Ok(Handle(h)) };
-        let s = some(WinHttpOpen(wide("VoiceTyper").as_ptr(), 4, null(), null(), 0))?; // the proxy of Windows
+        let s = some(WinHttpOpen(wide("AvaType").as_ptr(), 4, null(), null(), 0))?; // the proxy of Windows
         WinHttpSetTimeouts(s.0, 15000, 15000, 30000, 30000);
         let c = some(WinHttpConnect(s.0, wide(host).as_ptr(), 443, 0))?;
         let q = some(WinHttpOpenRequest(c.0, wide("GET").as_ptr(), wide(&format!("/{path}")).as_ptr(), null(), null(), null(), 0x0080_0000))?;

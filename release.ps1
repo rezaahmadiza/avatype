@@ -16,12 +16,13 @@ if ($commit -ne (git rev-parse origin/main)) { throw 'Push your commits to main 
 cargo test --release; Check 'Tests'
 cargo build --release; Check 'Build'
 New-Item -ItemType Directory -Force dist | Out-Null
-Copy-Item target\release\voicetyper.exe dist\VoiceTyper.exe
-Copy-Item target\release\voicetyper.exe dist\VoiceTyper-Setup.exe
+Copy-Item target\release\avatype.exe dist\AvaType.exe
+Copy-Item target\release\avatype.exe dist\AvaType-Setup.exe
+Copy-Item target\release\avatype.exe dist\VoiceTyper-Setup.exe  # the name that 1.1.1 and older download to update themselves
 Copy-Item LICENSE dist\LICENSE
-$hash = (Get-FileHash dist\VoiceTyper-Setup.exe -Algorithm SHA256).Hash.ToLower()
+$hash = (Get-FileHash dist\AvaType-Setup.exe -Algorithm SHA256).Hash.ToLower()
 [IO.File]::WriteAllText("$PSScriptRoot\dist\latest.txt", "version=$version`nsha256=$hash`n")
 
 $about = if ($Notes) { '--notes-file', $Notes } else { , '--generate-notes' }
-gh release create "v$version" dist\VoiceTyper-Setup.exe dist\VoiceTyper.exe dist\latest.txt --target $commit --title "VoiceTyper $version" @about
+gh release create "v$version" dist\AvaType-Setup.exe dist\AvaType.exe dist\VoiceTyper-Setup.exe dist\latest.txt --target $commit --title "AvaType $version" @about
 Check 'Release'

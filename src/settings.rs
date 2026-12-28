@@ -211,7 +211,7 @@ fn rows(u: &Ui) -> Vec<Row> {
         3 => [Text("برای کپی، روی هر متن کلیک کنید. متن‌ها فقط در حافظه‌اند و با خروج از برنامه پاک می‌شوند.")].into_iter()
             .chain(s.history.iter().enumerate().map(|(i, t)| Recent(i, t.split_whitespace().collect::<Vec<_>>().join(" ")))).collect(),
         _ => vec![
-            Hero(format!("VoiceTyper نسخهٔ {VERSION}"), format!("تهیه و برنامه‌نویسی: {AUTHOR}")),
+            Hero(format!("AvaType نسخهٔ {VERSION}"), format!("تهیه و برنامه‌نویسی: {AUTHOR}")),
             match &s.release {
                 _ if s.downloading => Button('\u{E896}', "در حال دانلود نسخهٔ جدید".into(), "بعد از دانلود، برنامه دوباره باز می‌شود".into(), "کمی صبر کنید".into(), Act::Cmd(0), false, false),
                 Some(v) => Button('\u{E896}', format!("نسخهٔ {v} آماده است"), "تنظیمات و واژه‌نامه حفظ می‌شوند".into(), "به‌روزرسانی".into(), Act::Cmd(26), true, true),
@@ -239,7 +239,7 @@ impl Ui {
         let x = w - SIDE;
         c.shape(area(x, 0.0, SIDE, h), 0.0, 0.0, 1.0, |_, y| mix(t.side.0, t.side.1, y));
         c.button(w - 24.0 - 48.0, 24.0, 48.0);
-        c.text(self.fonts.strong, "VoiceTyper", area(x + 16.0, 27.0, SIDE - 100.0, 22.0), 0xFFFFFF, 2);
+        c.text(self.fonts.strong, "AvaType", area(x + 16.0, 27.0, SIDE - 100.0, 22.0), 0xFFFFFF, 2);
         c.text(self.fonts.small, "گفتار به متن", area(x + 16.0, 49.0, SIDE - 100.0, 20.0), 0xB4C1DA, 2);
         let page = self.page;
         let mut item = |y: f32, icon: char, name: &str, act: Act, on: bool| {
@@ -649,7 +649,7 @@ pub fn show(main: H) {
             return;
         }
         let Some(state) = crate::state() else { return };
-        let (inst, class) = (GetModuleHandleW(null()), wide("VoiceTyperSettings"));
+        let (inst, class) = (GetModuleHandleW(null()), wide("AvaTypeSettings"));
         RegisterClassW(&WndClass { style: 0, proc_, cls_extra: 0, wnd_extra: 0, inst, icon: LoadIconW(inst, 1 as *const u16),
             cursor: LoadCursorW(null_mut(), 32512 as *const u16), brush: null_mut(), menu: null(), name: class.as_ptr() });
         const STYLE: u32 = 0x00CA_0000; // caption, close and minimize
@@ -661,7 +661,7 @@ pub fn show(main: H) {
         let mut mi = MonitorInfo { size: size_of::<MonitorInfo>() as u32, monitor: at, work: at, flags: 0 };
         GetMonitorInfoW(MonitorFromRect(&at, 1), &mut mi);
         let k = mi.work;
-        let h = CreateWindowExW(EX, class.as_ptr(), wide("VoiceTyper - تنظیمات").as_ptr(), STYLE, k.l, k.t, 100, 100, null_mut(), null_mut(), inst, null_mut());
+        let h = CreateWindowExW(EX, class.as_ptr(), wide("AvaType - تنظیمات").as_ptr(), STYLE, k.l, k.t, 100, 100, null_mut(), null_mut(), inst, null_mut());
         if h.is_null() { return }
         let dpi = GetDpiForWindow(h).max(96) as i32;
         let mut motion = 1i32;

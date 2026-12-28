@@ -1,15 +1,27 @@
-# VoiceTyper
+# AvaType | آواتایپ
 
 دکمهٔ شناور میکروفون برای ویندوز (۶۴ بیتی): حرف بزنید تا متنش در فیلد جاری تایپ شود.
 تشخیص گفتار با [tinyasr](https://github.com/dkaraush/tinyasr) روی همین کامپیوتر و بدون اینترنت انجام می‌شود.
 
-**[دانلود فایل نصب](https://github.com/rezaahmadiza/voicetyper/releases/latest/download/VoiceTyper-Setup.exe)** | [نسخهٔ بدون نصب](https://github.com/rezaahmadiza/voicetyper/releases/latest/download/VoiceTyper.exe) | [همهٔ نسخه‌ها](https://github.com/rezaahmadiza/voicetyper/releases)
+**[دانلود فایل نصب](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType-Setup.exe)** | [نسخهٔ بدون نصب](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType.exe) | [همهٔ نسخه‌ها](https://github.com/rezaahmadiza/avatype/releases)
 
 تهیه و برنامه‌نویسی: رضا احمدی - [rezaahmadi.ir](https://rezaahmadi.ir)
 
+نام این برنامه تا نسخهٔ ۱٫۱٫۱ VoiceTyper بود. نسخهٔ نصب‌شدهٔ قبلی خودش به AvaType به‌روز می‌شود و تنظیمات و واژه‌نامه حفظ می‌شوند.
+
+## In English
+
+AvaType is a floating microphone button for Windows (64-bit). Click it or press **Ctrl+Shift+Space**, speak Persian or English, and
+click again: the text is typed into the field you are in. Speech is recognized on your own computer, without the internet.
+It also types while you speak, and turns audio files into text or SRT subtitles.
+
+**[Download the installer](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType-Setup.exe)** (no administrator needed).
+To type English, right-click the button and choose English as the language. The menus are in Persian for now.
+The program was called VoiceTyper up to 1.1.1; installed copies update themselves. Made by Reza Ahmadi, [rezaahmadi.ir](https://rezaahmadi.ir).
+
 ## استفاده
 
-1. `VoiceTyper-Setup.exe` را اجرا و برنامه را نصب کنید (دسترسی مدیر لازم نیست). فایل امضای دیجیتال ندارد؛ اگر ویندوز هشدار SmartScreen داد: More info ← Run anyway.
+1. `AvaType-Setup.exe` را اجرا و برنامه را نصب کنید (دسترسی مدیر لازم نیست). فایل امضای دیجیتال ندارد؛ اگر ویندوز هشدار SmartScreen داد: More info ← Run anyway.
 2. مکان‌نما را در فیلد متنی بگذارید.
 3. روی دکمه کلیک کنید یا **Ctrl+Shift+Space** را بزنید. دکمه قرمز می‌شود؛ حرف بزنید.
 4. دوباره کلیک کنید یا کلید را بزنید. متن در فیلدی که همان لحظه فعال است تایپ می‌شود.
@@ -24,9 +36,9 @@
 - **دکمهٔ خاکستری با خط:** گفتاری شنیده نشد.
 
 ویندوز اجازه نمی‌دهد برنامهٔ عادی در پنجره‌ای که Run as administrator شده تایپ کند؛
-برای آن پنجره‌ها VoiceTyper را هم با Run as administrator اجرا کنید.
+برای آن پنجره‌ها AvaType را هم با Run as administrator اجرا کنید.
 
-تنظیمات در `%LOCALAPPDATA%\VoiceTyper\config.txt` ذخیره می‌شود. صدا روی دیسک ذخیره نمی‌شود، مگر در حالت عیب‌یابی.
+تنظیمات در `%LOCALAPPDATA%\AvaType\config.txt` ذخیره می‌شود. صدا روی دیسک ذخیره نمی‌شود، مگر در حالت عیب‌یابی.
 
 ## فرمان‌های صوتی و اصلاح خودکار
 
@@ -69,12 +81,12 @@
 کردن بررسی خودکار در منوی راست‌کلیک است. در این بررسی صدا یا متنی فرستاده نمی‌شود. فایل دانلودشده با SHA-256 سنجیده می‌شود.
 تنظیمات و واژه‌نامه حفظ می‌شوند. به‌روزرسانی نسخهٔ بدون نصب، برنامه را نصب می‌کند.
 
-حذف: تنظیمات ویندوز ← Apps ← VoiceTyper.
+حذف: تنظیمات ویندوز ← Apps ← AvaType.
 
 ## عیب‌یابی
 
-اگر متن ناقص بود، برنامه را ببندید و با `VoiceTyper.exe --debug` اجرا کنید. آخرین صدای ضبط‌شده (`last.wav`) و
-نتیجه‌ها (`log.txt`) در `%LOCALAPPDATA%\VoiceTyper\debug` می‌مانند. بعد از کار، این پوشه را پاک کنید.
+اگر متن ناقص بود، برنامه را ببندید و با `AvaType.exe --debug` اجرا کنید. آخرین صدای ضبط‌شده (`last.wav`) و
+نتیجه‌ها (`log.txt`) در `%LOCALAPPDATA%\AvaType\debug` می‌مانند. بعد از کار، این پوشه را پاک کنید.
 
 ## ساخت
 
@@ -85,13 +97,14 @@
 آزمایش بدون میکروفون (`--input` فقط WAV شانزده کیلوهرتز، تک‌کاناله، ۱۶ بیتی می‌گیرد):
 
     cargo test --release
-    voicetyper --transcribe audio.mp3 fa out.txt
-    voicetyper --transcribe audio.mp3 fa out.txt live
-    voicetyper --transcribe audio.mp3 fa out.srt srt
-    voicetyper --input in.wav
+    avatype --transcribe audio.mp3 fa out.txt
+    avatype --transcribe audio.mp3 fa out.txt live
+    avatype --transcribe audio.mp3 fa out.srt srt
+    avatype --input in.wav
 
 انتشار نسخهٔ جدید: `version` را در `Cargo.toml` بالا ببرید، تغییرات را commit و push کنید و `release.ps1` را اجرا کنید.
-برنامه‌های نصب‌شده آن را پیدا می‌کنند.
+برنامه‌های نصب‌شده آن را پیدا می‌کنند. هر نسخه فایل `VoiceTyper-Setup.exe` را هم دارد، چون نسخهٔ ۱٫۱٫۱ و قبل‌تر برای به‌روزرسانی همین نام را دانلود
+می‌کنند. به همین دلیل ریپازیتوری دیگری با نام `voicetyper` نسازید: آدرس قبلی به این‌جا هدایت می‌شود.
 
 `vendor/tinyasr` کد کتابخانه از کامیت `39021c5` است و `models/` مدل‌های بازشدهٔ همان ریپازیتوری.
 

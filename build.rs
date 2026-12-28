@@ -52,7 +52,7 @@ fn version() -> Vec<u8> {
     let (hi, lo) = (n[0] << 16 | n[1], n[2] << 16);
     let fixed: Vec<u8> = [0xFEEF04BDu32, 0x10000, hi, lo, hi, lo, 0x3F, 0, 0x40004, 1, 0, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect();
     let strings: Vec<Vec<u8>> = [
-        ("CompanyName", "Reza Ahmadi - rezaahmadi.ir"), ("FileDescription", "VoiceTyper"), ("FileVersion", v), ("ProductName", "VoiceTyper"),
+        ("CompanyName", "Reza Ahmadi - rezaahmadi.ir"), ("FileDescription", "AvaType"), ("FileVersion", v), ("ProductName", "AvaType"),
         ("ProductVersion", v), ("LegalCopyright", "Reza Ahmadi, GPL-3.0-or-later"),
     ].iter().map(|(k, v)| node(k, true, &utf16(v), &[])).collect();
     let table = node("StringFileInfo", true, &[], &[node("040904B0", true, &[], &strings)]);

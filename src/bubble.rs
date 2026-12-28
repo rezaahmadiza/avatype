@@ -46,7 +46,7 @@ unsafe extern "system" fn proc_(h: H, m: u32, w: usize, l: isize) -> isize {
 impl Bubble {
     pub fn new() -> Bubble {
         unsafe {
-            let class = wide("VoiceTyperBubble");
+            let class = wide("AvaTypeBubble");
             RegisterClassW(&WndClass { style: 0, proc_, cls_extra: 0, wnd_extra: 0, inst: null_mut(), icon: null_mut(),
                 cursor: null_mut(), brush: null_mut(), menu: null(), name: class.as_ptr() });
             // layered, topmost, tool window, never activated, transparent to the mouse

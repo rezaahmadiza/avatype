@@ -33,7 +33,7 @@ pub fn read(path: &Path, cancel: &AtomicBool) -> Result<Vec<f32>, String> {
     let Some(webm) = is_ogg.then(|| std::fs::read(path).ok()).flatten().and_then(|b| crate::ogg::to_webm(&b)) else {
         return decode(path, path, cancel);
     };
-    let tmp = std::env::temp_dir().join(format!("VoiceTyper-{}.webm", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("AvaType-{}.webm", std::process::id()));
     std::fs::write(&tmp, webm).map_err(|e| e.to_string())?;
     let r = decode(&tmp, path, cancel);
     let _ = std::fs::remove_file(&tmp);

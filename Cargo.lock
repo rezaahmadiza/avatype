@@ -3,12 +3,12 @@
 version = 4
 
 [[package]]
-name = "tinyasr"
-version = "0.1.0"
-
-[[package]]
-name = "voicetyper"
-version = "1.1.1"
+name = "avatype"
+version = "1.2.0"
 dependencies = [
  "tinyasr",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
