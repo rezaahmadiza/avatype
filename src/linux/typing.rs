@@ -9,10 +9,14 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 use std::ptr::{null, null_mut};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 /// Time to learn of new letters, or to read the keys that were sent, for programs that do not tell when they have.
 const SETTLE: Duration = Duration::from_millis(120);
+
+/// The program ends: no long waiting for programs that do not answer, which may be this one.
+static ENDING: AtomicBool = AtomicBool::new(false);
 
 fn sleep(ms: u64) { std::thread::sleep(Duration::from_millis(ms)) }
 
@@ -120,8 +124,8 @@ impl Keyboard {
             e.client = XClientMessageEvent { ty: 33, serial: 0, send_event: 1, display: self.d, window, message: protocols, format: 32, data: [ping as c_long, stamp, window as c_long, 0, 0] };
             XSendEvent(self.d, window, 0, 0, &mut e);
             XFlush(self.d);
-            let until = Instant::now() + Duration::from_secs(4);
-            'wait: while Instant::now() < until {
+            let asked = Instant::now();
+            'wait: while asked.elapsed() < Duration::from_millis(if ENDING.load(Relaxed) { 500 } else { 4000 }) {
                 while XPending(self.d) > 0 {
                     XNextEvent(self.d, &mut e);
                     if e.ty == 33 && e.client.message == protocols && e.client.data[0] == ping as c_long && e.client.data[1] == stamp { break 'wait }
@@ -217,6 +221,7 @@ pub fn warm(persian: bool) {
 
 /// Gives the keys back. For the end of the program.
 pub fn restore() {
+    ENDING.store(true, Relaxed);
     if let Ok(mut k) = KEYBOARD.lock() && let Some(mut k) = k.take() {
         if k.spare.iter().any(|s| s.2 > 0) { k.caught_up(SETTLE) } // the last text may still be on its way
         k.set(k.spare.iter().filter(|s| s.1.is_some()).map(|s| (s.0, 0)).collect());

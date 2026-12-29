@@ -9,11 +9,12 @@ unset WAYLAND_DISPLAY; export XDG_SESSION_TYPE=x11
 Xvfb :9 -screen 0 1280x900x24 > /dev/null 2>&1 & export DISPLAY=:9
 until_ 10 xdotool getmouselocation
 openbox > "$OUT/openbox.log" 2>&1 & picom --backend xrender --config /dev/null > /dev/null 2>&1 &
+until_ 10 xdotool get_desktop || echo "no window manager" # answers once openbox is ready
 sound
 shot() { import -window root "$OUT/$1.png"; }
 # in front and with the keyboard: the window manager calls a window active long before that
 front() { xdotool search --onlyvisible --name "$1" windowactivate; sleep 0.2; [[ "$(xdotool getwindowfocus getwindowname)" =~ $1 ]]; }
-focus() { until_ 10 front "$1" || bad "no window $1"; sleep 0.2; }
+focus() { until_ 10 front "$1" || { bad "no window $1"; echo "  keyboard: $(xdotool getwindowfocus 2>&1) $(xdotool getwindowfocus getwindowname 2>&1), active: $(xdotool getactivewindow getwindowname 2>&1), there: $(xdotool search --onlyvisible --name "$1" 2>&1 | xargs)"; shot no-window; }; sleep 0.2; }
 picture() { local w; w=$(xdotool search --onlyvisible --name "$1" | tail -1); [ -n "$w" ] && import -window "$w" "$OUT/$2.png" || bad "no window $1"; }
 key() { xdotool key --clearmodifiers "$1"; }
 field() { rm -f "$OUT/field.txt"; python3 "$HERE/field.py" "$OUT/field.txt" ${1:-} & FIELD=$!; focus '^field$'; }
@@ -77,6 +78,13 @@ stop
 fi
 
 if part options; then
+# --- ended and started again at once, as after an update: the shortcut must be free
+conf; : > "$OUT/again.log"
+for i in 1 2 3 4 5 6; do
+    "$APP" >> "$OUT/again.log" 2>&1 & until_ 15 listening || bad "start $i"; sleep 0.$i; "$APP" --quit; until_ 10 not_listening || bad "end $i"
+done
+is "the shortcut is free when the program starts again" "$(grep -c "Another program" "$OUT/again.log")" 0; sleep 1
+
 # --- realtime
 conf live=1; run; field
 key ctrl+shift+space; sleep 0.4; (paplay "$OUT/en.wav"; paplay "$OUT/en.wav"; touch "$OUT/spoken") & W=$!

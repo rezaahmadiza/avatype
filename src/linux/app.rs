@@ -416,8 +416,9 @@ pub fn hide_or_show() {
 /// The end, also in the middle of a question or while the recognizer is at work.
 fn quit() -> ! {
     app(|a| a.stop.store(true, Relaxed));
-    let _ = std::fs::remove_file(socket());
+    keys::release();
     typing::restore();
+    let _ = std::fs::remove_file(socket()); // last: whoever waits for the end, like an update, starts the next one now
     std::process::exit(0)
 }
 
