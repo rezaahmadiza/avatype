@@ -1,8 +1,10 @@
 use crate::lang::{t, tf};
 use crate::panel::{Item::*, show};
 
+#[cfg(windows)]
 pub const SITE: &str = "https://rezaahmadi.ir";
 /// A heart in the icon font.
+#[cfg(windows)]
 pub const HEART: &str = "\u{EB52}";
 /// What stands before and after the heart.
 pub fn credit() -> [&'static str; 2] { [t!("توسط رضا احمدی با", "Made by Reza Ahmadi with"), t!("برای ایرانیان", "for Iranians")] }

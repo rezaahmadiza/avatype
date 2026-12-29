@@ -27,9 +27,14 @@ impl Default for Config {
     }
 }
 
+#[cfg(windows)]
 pub fn dir() -> PathBuf { PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("AvaType") }
 
+#[cfg(not(windows))]
+pub fn dir() -> PathBuf { crate::linux::home("XDG_CONFIG_HOME", ".config").join("avatype") }
+
 /// Takes over the settings and word list of the program's old name. What is already here stays.
+#[cfg(windows)]
 pub fn adopt() {
     let (old, new) = (dir().with_file_name(crate::setup::OLD), dir());
     if !old.is_dir() { return }
@@ -43,8 +48,11 @@ pub fn adopt() {
 impl Config {
     /// Also sets the language of the windows.
     pub fn load() -> Config {
-        let old = dir().with_file_name(crate::setup::OLD); // not taken over yet: the installer asks too
-        let c = match [dir(), old].iter().find_map(|d| std::fs::read_to_string(d.join("config.txt")).ok()) {
+        #[cfg(windows)]
+        let dirs = [dir(), dir().with_file_name(crate::setup::OLD)]; // not taken over yet: the installer asks too
+        #[cfg(not(windows))]
+        let dirs = [dir()];
+        let c = match dirs.iter().find_map(|d| std::fs::read_to_string(d.join("config.txt")).ok()) {
             Some(s) => Config::parse(&s),
             None => {
                 let english = crate::lang::guess_english();

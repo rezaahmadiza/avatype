@@ -69,6 +69,7 @@ const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") { return }
     println!("cargo:rerun-if-changed=src/draw.rs");
     println!("cargo:rerun-if-changed=Cargo.toml");
     let images: Vec<Vec<u8>> = SIZES.iter().map(|&n| image(n)).collect();

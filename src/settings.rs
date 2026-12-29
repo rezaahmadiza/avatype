@@ -1,41 +1,17 @@
 //! The settings window: a drawn window with pages of cards. What a card does is a command of the right-click menu, so
 //! both always act the same.
-use crate::about::VERSION;
-use crate::asr::{FILE, Lang, PROGRESS};
 use crate::draw::{self, Look};
 use crate::win::*;
-use crate::{HOTKEYS, State, lang::{self, t, tf}, menu};
+use crate::shared::{Act, HOTKEYS, Row, State, default_mic, pages, rows};
+use crate::app::{self as program, app};
+use crate::{lang::{self, t}, menu};
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 
-fn pages() -> [(char, &'static str); 5] {
-    [('\u{E713}', t!("عمومی", "General")), ('\u{E720}', t!("تایپ صوتی", "Dictation")), ('\u{E8D6}', t!("فایل صوتی", "Audio files")), ('\u{E81C}', t!("متن‌های اخیر", "Recent texts")), ('\u{E946}', t!("درباره و به‌روزرسانی", "About and updates"))]
-}
 const FILES: usize = 2;
 const TICK: usize = 1;
 const SIDE: f32 = 224.0;
-
-#[derive(Clone, Copy, PartialEq)]
-enum Act { Page(usize), Cmd(usize), Mics, Keys, Url(&'static str) }
-
-enum Row {
-    Hero(String, String),
-    Section(&'static str),
-    Toggle(char, &'static str, &'static str, bool, usize, bool),
-    /// Two or more choices side by side: label, chosen, command
-    Pick(char, &'static str, &'static str, Vec<(&'static str, bool, usize)>, bool),
-    /// A value or a verb in a button; the last two: stands out, enabled
-    Button(char, String, String, String, Act, bool, bool),
-    Drop(bool),
-    Progress(String, f32),
-    Recent(usize, String),
-    Empty(&'static str),
-    Text(&'static str),
-    /// Who made it, with a heart
-    Credit,
-}
 
 struct Theme { back: u32, card: u32, line: u32, text: u32, dim: u32, accent: u32, tint: u32, on_accent: u32, side: (u32, u32) }
 const LIGHT: Theme = Theme { back: 0xF4F6FB, card: 0xFFFFFF, line: 0xE1E6EF, text: 0x1A2333, dim: 0x5D6980, accent: 0x1F63CC, tint: 0xE6EEFB, on_accent: 0xFFFFFF, side: (0x243A63, 0x131F38) };
@@ -187,56 +163,6 @@ impl Canvas {
             SelectClipRgn(self.dc, null_mut());
             IntersectClipRect(self.dc, r.l, r.t, r.r, r.b);
         }
-    }
-}
-
-fn rows(u: &Ui) -> Vec<Row> {
-    use Row::*;
-    let (s, c) = (&u.state, &u.state.config);
-    match u.page {
-        0 => vec![
-            Hero(tf!("با {} شروع کنید", "Press {} to start", HOTKEYS[c.hotkey].0), t!("مکان‌نما را در هر فیلدی بگذارید، کلید را بزنید و حرف بزنید.", "Put the cursor in any text field, press the keys and speak.").into()),
-            Pick('\u{E774}', t!("زبان گفتار", "Spoken language"), t!("زبانی که با آن حرف می‌زنید", "The language you speak"), vec![("فارسی", c.lang == Lang::Fa, 1), ("English", c.lang == Lang::En, 2)], s.idle),
-            Button('\u{E765}', t!("کلید میانبر", "Shortcut").into(), t!("شروع و پایان ضبط در هر برنامه‌ای", "Starts and stops recording in any program").into(), HOTKEYS[c.hotkey].0.into(), Act::Keys, false, true),
-            Pick('\u{F2B7}', t!("زبان برنامه", "Interface language"), t!("Interface language", "زبان برنامه"), vec![("فارسی", !lang::english(), 28), ("English", lang::english(), 29)], true),
-            Toggle('\u{E7B3}', t!("نمایش دکمهٔ شناور", "Show the floating button"), t!("دکمهٔ پنهان هنگام ضبط خودش ظاهر می‌شود", "A hidden button still appears while recording"), !c.hidden, 22, true),
-            Toggle('\u{E7E8}', t!("اجرا هنگام روشن شدن ویندوز", "Start with Windows"), t!("برنامه همیشه آمادهٔ کار باشد", "So that it is always ready"), s.auto, 3, true),
-        ],
-        1 => vec![
-            Button('\u{E720}', t!("میکروفون", "Microphone").into(), t!("اگر وصل نباشد، پیش‌فرض ویندوز به کار می‌رود", "If it is not connected, the Windows default is used").into(), if c.mic.is_empty() { t!("پیش‌فرض ویندوز", "Windows default").into() } else { c.mic.clone() }, Act::Mics, false, s.idle),
-            Toggle('\u{E945}', t!("تایپ همزمان با حرف زدن", "Type while I speak"), t!("حالت عادی کمی دقیق‌تر است", "Typing at the end is a little more accurate"), c.live, 5, s.idle),
-            Section(t!("پردازش متن", "Text processing")),
-            Toggle('\u{E8BD}', t!("فرمان‌های صوتی", "Voice commands"), t!("با گفتن نقطه، ویرگول، علامت سؤال، خط بعد", "Say comma, full stop, question mark, new line"), c.rules.commands, 8, s.idle),
-            Toggle('\u{E8D2}', t!("اصلاح خودکار", "Automatic corrections"), t!("نیم‌فاصله، علامت‌های فارسی و عددها با رقم", "Persian spacing, punctuation and numbers"), c.rules.fix, 9, s.idle),
-            Button('\u{E82D}', t!("واژه‌نامهٔ شخصی", "Personal word list").into(), t!("اسم‌ها، اصطلاحات و جایگزینی‌های شما", "Your names, terms and replacements").into(), t!("ویرایش", "Edit").into(), Act::Cmd(20), false, true),
-        ],
-        2 => vec![
-            if s.file {
-                let (done, n) = (PROGRESS.load(Relaxed), FILE.load(Relaxed).max(1));
-                Progress(if s.files > 1 { tf!("تبدیل فایل {n} از {}: {}٪", "File {n} of {}: {}%", s.files, done / 10) } else { tf!("تبدیل فایل به متن: {}٪", "Turning the file into text: {}%", done / 10) }, done as f32 / 1000.0)
-            } else { Drop(s.idle) },
-            Toggle('\u{E7F0}', t!("ساخت زیرنویس (SRT)", "Make subtitles (SRT)"), t!("علاوه بر متن، یک فایل زیرنویس با پسوند srt هم ساخته شود", "Also saves a subtitle file (.srt), besides the text"), c.srt, 21, s.idle),
-            Text(if c.srt {
-                t!("متن با پسوند txt و زیرنویس با پسوند srt کنار فایل اصلی ذخیره می‌شوند و فایل موجود بازنویسی نمی‌شود. زبان همان زبان گفتار برنامه است.", "The text (.txt) and the subtitles (.srt) are saved beside the file and never replace a file. The language is your spoken language.")
-            } else {
-                t!("متن کنار فایل اصلی با پسوند txt ذخیره می‌شود و فایل موجود بازنویسی نمی‌شود. زبان همان زبان گفتار برنامه است.", "The text is saved beside the file as txt, and never replaces a file. The language is your spoken language.")
-            }),
-        ],
-        3 if s.history.is_empty() => vec![Empty(t!("هنوز متنی نیست. اولین ضبط شما اینجا دیده می‌شود.", "No text yet. Your first recording will appear here."))],
-        3 => [Text(t!("برای کپی، روی هر متن کلیک کنید. متن‌ها فقط در حافظه‌اند و با خروج از برنامه پاک می‌شوند.", "Click a text to copy it. Texts are kept in memory only and are gone when you exit."))].into_iter()
-            .chain(s.history.iter().enumerate().map(|(i, t)| Recent(i, t.split_whitespace().collect::<Vec<_>>().join(" ")))).collect(),
-        _ => vec![
-            Hero(tf!("آواتایپ نسخهٔ {VERSION}", "AvaType {VERSION}"), t!("تبدیل گفتار به متن", "Speech to text").into()),
-            match &s.release {
-                _ if s.downloading => Button('\u{E896}', t!("در حال دانلود نسخهٔ جدید", "Downloading the new version").into(), t!("بعد از دانلود، برنامه دوباره باز می‌شود", "The program starts again after that").into(), t!("کمی صبر کنید", "Please wait").into(), Act::Cmd(0), false, false),
-                Some(v) => Button('\u{E896}', tf!("نسخهٔ {v} آماده است", "Version {v} is ready"), t!("تنظیمات و واژه‌نامه حفظ می‌شوند", "Your settings and word list are kept").into(), t!("به‌روزرسانی", "Update").into(), Act::Cmd(26), true, true),
-                None => Button('\u{E895}', t!("به‌روزرسانی", "Update").into(), t!("نسخهٔ جدید از گیت‌هاب گرفته می‌شود", "New versions come from GitHub").into(), t!("بررسی", "Check").into(), Act::Cmd(24), true, true),
-            },
-            Toggle('\u{E823}', t!("بررسی خودکار به‌روزرسانی", "Check for updates automatically"), t!("روزی یک بار؛ بدون تأیید شما نصب نمی‌شود", "Once a day; nothing is installed without asking"), c.update, 25, true),
-            Button('\u{E943}', t!("کد برنامه", "Source code").into(), t!("نرم‌افزار آزاد با مجوز GPL نسخهٔ ۳ یا بالاتر", "Free software, GPL version 3 or later").into(), t!("گیت‌هاب", "GitHub").into(), Act::Url(crate::update::PROJECT), false, true),
-            Button('\u{E8F1}', t!("کتابخانهٔ تشخیص گفتار", "Speech recognition library").into(), t!("متن‌باز، روی همین کامپیوتر و بدون ارسال صدا", "Open source, on this computer, sends no audio").into(), "tinyasr".into(), Act::Url("https://github.com/dkaraush/tinyasr"), false, true),
-            Credit,
-        ],
     }
 }
 
@@ -445,7 +371,7 @@ impl Ui {
         c.clip(self.view);
         let slide = 16.0 * self.enter * self.enter;
         let mut y = 72.0 - self.scroll + slide;
-        for r in rows(self) { y += self.row(c, &r, x, y, inner) + 8.0; }
+        for r in rows(&self.state, self.page) { y += self.row(c, &r, x, y, inner) + 8.0; }
         self.max = (y - slide + self.scroll + 12.0 - h).max(0.0);
         if self.max > 0.0 {
             let room = h - 80.0;
@@ -500,7 +426,7 @@ fn paint(h: H) {
         let dc = BeginPaint(h, &mut p);
         let mut r = Rect::default();
         GetClientRect(h, &mut r);
-        let state = if STALE.replace(false) { crate::state() } else { None };
+        let state = if STALE.replace(false) { program::state() } else { None };
         ui(|u| {
             if let Some(s) = state { u.state = s }
             let info = BitmapInfo { size: 40, w: r.r, h: -r.b, planes: 1, bits: 32, compression: 0, image: 0, xppm: 0, yppm: 0, used: 0, important: 0, colors: 0 };
@@ -547,15 +473,15 @@ fn act(h: H, a: Act) {
         Act::Page(i) => { ui(|u| u.go(i)); 0 }
         Act::Url(url) => { unsafe { ShellExecuteW(null_mut(), null(), wide(url).as_ptr(), null(), null(), 1) }; 0 }
         Act::Cmd(n) => n,
-        Act::Keys => popup(h, a, &HOTKEYS.iter().enumerate().map(|(i, k)| (10 + i, k.0.into(), i == s.config.hotkey)).collect::<Vec<_>>()),
+        Act::Keys => popup(h, a, &HOTKEYS.iter().enumerate().map(|(i, k)| (10 + i, k.to_string(), i == s.config.hotkey)).collect::<Vec<_>>()),
         Act::Mics => {
             mics = crate::audio::microphones();
-            let first = (200, t!("پیش‌فرض ویندوز", "Windows default").into(), !mics.contains(&s.config.mic));
+            let first = (200, default_mic().into(), !mics.contains(&s.config.mic));
             popup(h, a, &[first].into_iter().chain(mics.iter().enumerate().map(|(i, m)| (201 + i, m.clone(), *m == s.config.mic))).collect::<Vec<_>>())
         }
     };
     if cmd > 0 {
-        let ok = crate::command(main, cmd, &s.history, &mics);
+        let ok = program::command(main, cmd, &s.history, &mics);
         if ok && (100..200).contains(&cmd) { ui(|u| u.copied = Some((cmd - 100, Instant::now()))); }
     }
     refresh();
@@ -621,9 +547,9 @@ unsafe extern "system" fn proc_(h: H, m: u32, w: usize, l: isize) -> isize {
                 again();
             }
             0x0233 => { // files dropped
-                let files = crate::dropped(w as H);
+                let files = program::dropped(w as H);
                 ui(|u| u.go(FILES));
-                crate::app(|a| a.convert(files));
+                app(|a| a.convert(files));
                 refresh();
             }
             0x001A => { // a setting of Windows changed
@@ -652,7 +578,7 @@ unsafe extern "system" fn proc_(h: H, m: u32, w: usize, l: isize) -> isize {
 fn dark() -> bool {
     let (mut v, mut n) = (1u32, 4u32);
     let key = wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-    let r = unsafe { RegGetValueW(crate::HKCU, key.as_ptr(), wide("AppsUseLightTheme").as_ptr(), 0x10, null_mut(), (&raw mut v).cast(), &mut n) };
+    let r = unsafe { RegGetValueW(program::HKCU, key.as_ptr(), wide("AppsUseLightTheme").as_ptr(), 0x10, null_mut(), (&raw mut v).cast(), &mut n) };
     r == 0 && v == 0
 }
 
@@ -676,7 +602,7 @@ pub fn show(main: H) {
             SetForegroundWindow(OPEN.get());
             return;
         }
-        let Some(state) = crate::state() else { return };
+        let Some(state) = program::state() else { return };
         let (inst, class) = (GetModuleHandleW(null()), wide("AvaTypeSettings"));
         RegisterClassW(&WndClass { style: 0, proc_, cls_extra: 0, wnd_extra: 0, inst, icon: LoadIconW(inst, 1 as *const u16),
             cursor: LoadCursorW(null_mut(), 32512 as *const u16), brush: null_mut(), menu: null(), name: class.as_ptr() });

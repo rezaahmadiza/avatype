@@ -215,9 +215,10 @@ fn convert(m: &Models, lang: Lang, path: &Path, subtitles: bool, rules: Rules, v
     let (text, words) = transcribe(m, lang, pcm, vocab, true, Some(cancel))?;
     if cancel.load(Relaxed) { return Ok(None) }
     if text.trim().is_empty() { return Err(tf!("در این فایل گفتاری پیدا نشد.\n{}", "No speech was found in this file.\n{}", path.display())) }
-    let text = format(text.trim(), rules, vocab).replace('\n', "\r\n");
+    let text = format(text.trim(), rules, vocab);
+    let text = if cfg!(windows) { text.replace('\n', "\r\n") } else { text };
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
-    let documents = PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Documents");
+    let documents = PathBuf::from(std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default()).join("Documents");
     let mut error = String::new();
     for dir in [path.parent().unwrap_or(Path::new("")).to_path_buf(), documents] {
         for k in 1..1000 {
@@ -287,7 +288,7 @@ pub fn run(rx: Receiver<Msg>, debug: bool, type_text: impl Fn(&str), report: imp
                     Err(e) => Err(e.clone()),
                 };
                 while !ended { ended = !matches!(rx.recv(), Ok(Msg::Audio(_))) } // after an error, skip the rest
-                if let Some(pcm) = audio { crate::save_debug(&pcm, &format!("{lang:?} realtime, audio {:.1}s: {r:?}", pcm.len() as f32 / 16000.0)) }
+                if let Some(pcm) = audio { crate::shared::save_debug(&pcm, &format!("{lang:?} realtime, audio {:.1}s: {r:?}", pcm.len() as f32 / 16000.0)) }
                 match r {
                     Ok(None) => {}
                     Ok(Some(s)) => report(if s.is_empty() { Outcome::Nothing } else { Outcome::Typed(s) }),
@@ -303,7 +304,7 @@ pub fn run(rx: Receiver<Msg>, debug: bool, type_text: impl Fn(&str), report: imp
                         .unwrap_or_else(|_| Err(t!("خطای داخلی در تشخیص گفتار", "Internal error in speech recognition").into())),
                     Err(e) => Err(e.clone()),
                 };
-                if let Some(pcm) = debug { crate::save_debug(&pcm, &format!("{lang:?}, audio {secs:.1}s, decode {:.2?}: {r:?}", t.elapsed())) }
+                if let Some(pcm) = debug { crate::shared::save_debug(&pcm, &format!("{lang:?}, audio {secs:.1}s, decode {:.2?}: {r:?}", t.elapsed())) }
                 match r {
                     Ok(s) if s.trim().is_empty() => report(Outcome::Nothing),
                     Ok(s) => {

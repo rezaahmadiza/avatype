@@ -1,5 +1,5 @@
 //! The language of the windows: Persian, or English. (What is spoken is `asr::Lang`.)
-use crate::win::*;
+#[cfg(windows)] use crate::win::*;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 static ENGLISH: AtomicBool = AtomicBool::new(false);
@@ -13,6 +13,7 @@ macro_rules! tf { ($fa:literal, $en:literal $($a:tt)*) => { if $crate::lang::eng
 pub(crate) use {t, tf};
 
 /// For the first start: Persian for who has a Persian keyboard, a Persian Windows, or lives in Iran.
+#[cfg(windows)]
 pub fn guess_english() -> bool {
     let persian = |id: usize| id & 0x3FF == 0x29;
     let mut keyboards = [0usize; 32];
@@ -20,4 +21,12 @@ pub fn guess_english() -> bool {
         let n = GetKeyboardLayoutList(32, keyboards.as_mut_ptr()).clamp(0, 32) as usize;
         !(keyboards[..n].iter().any(|&k| persian(k)) || persian(GetUserDefaultUILanguage() as usize) || GetUserGeoID(16) == 116)
     }
+}
+/// The same: Persian in the languages of the session, Tehran time, or a Persian keyboard.
+#[cfg(not(windows))]
+pub fn guess_english() -> bool {
+    let languages = ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|k| std::env::var(k).ok()).any(|v| v.split(':').any(|l| l == "fa" || l.starts_with("fa_")));
+    let zone = std::fs::read_link("/etc/localtime").is_ok_and(|p| p.ends_with("Asia/Tehran") || p.ends_with("Iran"));
+    let keyboard = std::fs::read_to_string("/etc/default/keyboard").is_ok_and(|s| s.lines().filter_map(|l| l.strip_prefix("XKBLAYOUT=")).any(|l| l.trim_matches('"').split(',').any(|l| l == "ir")));
+    !(languages || zone || keyboard)
 }

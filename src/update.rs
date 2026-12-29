@@ -1,9 +1,11 @@
 //! Updates from the GitHub releases of the project. Each release carries `latest.txt` (`version=` and `sha256=` of its
-//! installer), so a check is one small download and needs no API.
-use crate::lang::{t, tf};
-use crate::win::*;
+//! installer; `linux=`, that of the Linux program), so a check is one small download and needs no API.
+use crate::lang::t;
+#[cfg(windows)] use crate::lang::tf;
+#[cfg(windows)] use crate::win::*;
+#[cfg(not(windows))] use crate::linux::net::{get, sha256};
 use std::path::PathBuf;
-use std::ptr::{null, null_mut};
+#[cfg(windows)] use std::ptr::{null, null_mut};
 
 pub const PROJECT: &str = "https://github.com/rezaahmadiza/avatype";
 
@@ -15,30 +17,41 @@ fn newer(a: &str, than: &str) -> bool { numbers(a).zip(numbers(than)).is_some_an
 
 fn parse(s: &str) -> Option<Release> {
     let get = |k: &str| s.lines().find_map(|l| l.trim().strip_prefix(k)).map(|v| v.trim().to_lowercase());
-    let r = Release { version: get("version=")?, sha256: get("sha256=")? };
+    let r = Release { version: get("version=")?, sha256: get(if cfg!(windows) { "sha256=" } else { "linux=" })? };
     (numbers(&r.version).is_some() && r.sha256.len() == 64 && r.sha256.bytes().all(|b| b.is_ascii_hexdigit())).then_some(r)
 }
 
 /// A release newer than this program, if there is one.
 pub fn check() -> Result<Option<Release>, String> {
     let b = get(&format!("{PROJECT}/releases/latest/download/latest.txt"), 10_000, &|_| {})?;
-    let r = parse(&String::from_utf8_lossy(&b)).ok_or(t!("پاسخ سرور قابل خواندن نبود.", "The server's answer could not be read."))?;
+    let text = String::from_utf8_lossy(&b);
+    if cfg!(not(windows)) && text.contains("version=") && !text.contains("linux=") { return Ok(None) } // a release for Windows only
+    let r = parse(&text).ok_or(t!("پاسخ سرور قابل خواندن نبود.", "The server's answer could not be read."))?;
     Ok(newer(&r.version, crate::about::VERSION).then_some(r))
 }
 
+/// What a release has for this system.
+const ASSET: &str = if cfg!(windows) { "AvaType-Setup.exe" } else { "AvaType-Linux-x86_64" };
+
+#[cfg(windows)]
 fn file() -> PathBuf { std::env::temp_dir().join("AvaType-Setup.exe") }
+
+/// Not in the shared /tmp, where others could put a file in its place.
+#[cfg(not(windows))]
+fn file() -> PathBuf { let d = crate::linux::home("XDG_CACHE_HOME", ".cache").join("avatype"); let _ = std::fs::create_dir_all(&d); d.join(ASSET) }
 
 /// Removes the installer of the last update; 1.1.1 and older saved it under the old name.
 pub fn clean() { for f in [file(), file().with_file_name("VoiceTyper-Setup.exe")] { let _ = std::fs::remove_file(f); } }
 
 /// Downloads the installer and makes sure it is the one that was published. `progress`: percent.
 pub fn download(r: &Release, progress: &dyn Fn(u32)) -> Result<PathBuf, String> {
-    let b = get(&format!("{PROJECT}/releases/download/v{}/AvaType-Setup.exe", r.version), 500_000_000, progress)?;
+    let b = get(&format!("{PROJECT}/releases/download/v{}/{ASSET}", r.version), 500_000_000, progress)?;
     if sha256(&b) != r.sha256 { return Err(t!("فایل دانلودشده سالم نبود. دوباره امتحان کنید.", "The downloaded file was damaged. Please try again.").into()) }
     std::fs::write(file(), b).map_err(|e| e.to_string())?;
     Ok(file())
 }
 
+#[cfg(windows)]
 fn sha256(b: &[u8]) -> String {
     let mut h = [0u8; 32];
     let r = unsafe { BCryptHash(0x41 as H, null(), 0, b.as_ptr(), b.len() as u32, h.as_mut_ptr(), 32) };
@@ -46,9 +59,12 @@ fn sha256(b: &[u8]) -> String {
     h.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+#[cfg(windows)]
 struct Handle(H);
+#[cfg(windows)]
 impl Drop for Handle { fn drop(&mut self) { if !self.0.is_null() { unsafe { WinHttpCloseHandle(self.0) }; } } }
 
+#[cfg(windows)]
 /// An https address, at most `max` bytes. Windows checks the certificate and does not follow a redirect out of https.
 fn get(url: &str, max: usize, progress: &dyn Fn(u32)) -> Result<Vec<u8>, String> {
     let (host, path) = url.strip_prefix("https://").and_then(|u| u.split_once('/')).ok_or("bad address")?;
@@ -93,8 +109,9 @@ mod tests {
     fn versions_and_manifest() {
         assert!(newer("1.0.10", "1.0.9") && newer("1.1.0", "1.0.9") && !newer("1.0.0", "1.0.0") && !newer("0.9.9", "1.0.0") && !newer("x", "1.0.0"));
         let h = "ab".repeat(32);
-        assert_eq!(parse(&format!("version=1.2.3\r\nsha256={}\r\n", h.to_uppercase())), Some(Release { version: "1.2.3".into(), sha256: h.clone() }));
-        for bad in ["", "Not Found", &format!("version=1.2/../3\nsha256={h}"), "version=1.2.3\nsha256=12"] { assert_eq!(parse(bad), None) }
+        let key = if cfg!(windows) { "sha256" } else { "linux" };
+        assert_eq!(parse(&format!("version=1.2.3\r\n{key}={}\r\n", h.to_uppercase())), Some(Release { version: "1.2.3".into(), sha256: h.clone() }));
+        for bad in ["", "Not Found", &format!("version=1.2/../3\nsha256={h}\nlinux={h}"), "version=1.2.3\nsha256=12\nlinux=12"] { assert_eq!(parse(bad), None) }
         assert_eq!(sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 }

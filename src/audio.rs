@@ -1,21 +1,24 @@
 //! Microphone capture (16 kHz mono), or a WAV file played as if it were the microphone (`--input`).
-use crate::lang::tf;
-use crate::{asr::Msg, win::*};
+#[cfg(windows)] use crate::{lang::tf, win::*};
+use crate::asr::Msg;
 use std::path::Path;
-use std::ptr::null_mut;
+#[cfg(windows)] use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::Sender;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(windows)] use std::time::Instant;
+#[cfg(not(windows))] pub use crate::linux::pulse::{microphones, record};
 
 /// Loudness of the last buffer, 0..=1000, for the button's animation.
 pub static LEVEL: AtomicU32 = AtomicU32::new(0);
 
-const BUF: usize = 800; // 50 ms
+pub const BUF: usize = 800; // 50 ms
+#[cfg(windows)]
 const COUNT: usize = 20;
 /// People press stop on their last syllable: keep listening this long after it.
-const TAIL: Duration = Duration::from_millis(250);
+pub const TAIL: Duration = Duration::from_millis(250);
 
-fn emit(tx: &Sender<Msg>, pcm: &[i16]) {
+pub fn emit(tx: &Sender<Msg>, pcm: &[i16]) {
     if pcm.is_empty() { return }
     let f: Vec<f32> = pcm.iter().map(|&s| s as f32 / 32768.0).collect();
     let rms = (f.iter().map(|x| x * x).sum::<f32>() / f.len() as f32).sqrt();
@@ -23,6 +26,7 @@ fn emit(tx: &Sender<Msg>, pcm: &[i16]) {
     let _ = tx.send(Msg::Audio(f));
 }
 
+#[cfg(windows)]
 /// Names of the microphones, in the order of their numbers. Windows cuts them at 31 letters.
 pub fn microphones() -> Vec<String> {
     (0..unsafe { waveInGetNumDevs() }).map(|i| {
@@ -32,6 +36,7 @@ pub fn microphones() -> Vec<String> {
     }).collect()
 }
 
+#[cfg(windows)]
 /// `mic`: its name; the Windows default if empty or not connected. Records until `stop`, plus the tail. Err: the microphone could not be opened.
 pub fn record(mic: &str, stop: &AtomicBool, tx: &Sender<Msg>) -> Result<(), String> {
     unsafe {

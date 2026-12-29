@@ -19,7 +19,7 @@ fn folder(name: &str) -> PathBuf { PathBuf::from(std::env::var_os("LOCALAPPDATA"
 fn program(name: &str) -> PathBuf { folder(name).join(format!("{name}.exe")) }
 fn entry(name: &str) -> Vec<u16> { wide(&format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{name}")) }
 fn on_desktop() -> bool { [NAME, OLD].iter().any(|n| shortcut(n, DESKTOP).is_some_and(|s| s.exists())) }
-fn starts_with_windows() -> bool { [NAME, OLD].iter().any(|n| crate::autostart_path(n).is_some()) }
+fn starts_with_windows() -> bool { [NAME, OLD].iter().any(|n| crate::app::autostart_path(n).is_some()) }
 
 fn shortcut(name: &str, place: i32) -> Option<PathBuf> {
     let mut b = [0u16; 260];
@@ -82,7 +82,7 @@ fn put(desktop: bool, autostart: bool) -> Result<(), String> {
     if let Some(s) = shortcut(NAME, DESKTOP) {
         if desktop { make_shortcut(&s, &exe)? } else { let _ = std::fs::remove_file(s); }
     }
-    crate::set_autostart(autostart, &exe);
+    crate::app::set_autostart(autostart, &exe);
     let quoted = format!("\"{}\"", exe.display());
     for (k, v) in [
         ("DisplayName", NAME), ("DisplayVersion", VERSION), ("Publisher", "Reza Ahmadi"), ("URLInfoAbout", SITE), ("DisplayIcon", &quoted),
@@ -90,14 +90,14 @@ fn put(desktop: bool, autostart: bool) -> Result<(), String> {
         ("QuietUninstallString", &format!("{quoted} --uninstall --quiet")),
     ] {
         let v = wide(v);
-        unsafe { RegSetKeyValueW(crate::HKCU, entry(NAME).as_ptr(), wide(k).as_ptr(), 1, v.as_ptr().cast(), v.len() as u32 * 2) };
+        unsafe { RegSetKeyValueW(crate::app::HKCU, entry(NAME).as_ptr(), wide(k).as_ptr(), 1, v.as_ptr().cast(), v.len() as u32 * 2) };
     }
     for (k, v) in [("EstimatedSize", bytes.len() as u32 / 1024), ("NoModify", 1), ("NoRepair", 1)] {
-        unsafe { RegSetKeyValueW(crate::HKCU, entry(NAME).as_ptr(), wide(k).as_ptr(), 4, (&raw const v).cast(), 4) };
+        unsafe { RegSetKeyValueW(crate::app::HKCU, entry(NAME).as_ptr(), wide(k).as_ptr(), 4, (&raw const v).cast(), 4) };
     }
     // the new copy is complete: the one with the old name can go
     crate::config::adopt();
-    crate::remove_autostart(OLD);
+    crate::app::remove_autostart(OLD);
     let _ = remove(OLD);
     Ok(())
 }
@@ -111,7 +111,7 @@ fn start() {
 /// The program updates itself: no questions, and it starts again.
 pub fn update() -> i32 {
     let r = put(on_desktop(), starts_with_windows());
-    if let Err(e) = &r { crate::message(null_mut(), &tf!("به‌روزرسانی انجام نشد.\n\n{e}", "The update failed.\n\n{e}")) }
+    if let Err(e) = &r { crate::app::message(null_mut(), &tf!("به‌روزرسانی انجام نشد.\n\n{e}", "The update failed.\n\n{e}")) }
     start();
     r.is_err() as i32
 }
@@ -134,7 +134,7 @@ pub fn install(quiet: bool) -> i32 {
     ], &[if update { t!("به‌روزرسانی", "Update") } else { t!("نصب", "Install") }, t!("انصراف", "Cancel")]);
     if answer != 1 { return 1 }
     match put(checks[0], checks[1]) {
-        Err(e) => { crate::message(null_mut(), &tf!("نصب انجام نشد.\n\n{e}", "The installation failed.\n\n{e}")); 1 }
+        Err(e) => { crate::app::message(null_mut(), &tf!("نصب انجام نشد.\n\n{e}", "The installation failed.\n\n{e}")); 1 }
         Ok(()) => {
             if checks[2] { start() }
             show(t!("نصب AvaType", "Install AvaType"), &[
@@ -151,9 +151,9 @@ pub fn install(quiet: bool) -> i32 {
 fn remove(name: &str) -> Result<(), String> {
     close_running(name);
     let (dir, exe) = (folder(name), program(name));
-    if crate::autostart_path(name).is_some_and(|p| p.eq_ignore_ascii_case(&format!("\"{}\"", exe.display()))) { crate::remove_autostart(name) }
+    if crate::app::autostart_path(name).is_some_and(|p| p.eq_ignore_ascii_case(&format!("\"{}\"", exe.display()))) { crate::app::remove_autostart(name) }
     for s in [DESKTOP, START_MENU] { if let Some(s) = shortcut(name, s) { let _ = std::fs::remove_file(s); } }
-    unsafe { RegDeleteTreeW(crate::HKCU, entry(name).as_ptr()) };
+    unsafe { RegDeleteTreeW(crate::app::HKCU, entry(name).as_ptr()) };
     // a running program cannot delete its own file, but can move it: to the temp folder, where it goes a moment later
     let tmp = std::env::temp_dir().join(format!("{name}-old-{}.exe", std::process::id()));
     let r = if exe.exists() { retry(t!("فایل برنامه حذف نشد:", "The program file could not be removed:"), || std::fs::rename(&exe, &tmp).or_else(|_| std::fs::remove_file(&exe))) } else { Ok(()) };
@@ -191,7 +191,7 @@ pub fn uninstall(quiet: bool) -> i32 {
     }
     let code = match r {
         Ok(()) => { if !quiet { show(t!("حذف AvaType", "Remove AvaType"), &[Title(t!("برنامه حذف شد", "AvaType was removed"))], &[t!("پایان", "Done")]); } 0 }
-        Err(e) => { if !quiet { crate::message(null_mut(), &e) } 1 }
+        Err(e) => { if !quiet { crate::app::message(null_mut(), &e) } 1 }
     };
     code
 }
