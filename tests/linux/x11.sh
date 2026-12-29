@@ -11,7 +11,8 @@ until_ 10 xdotool getmouselocation
 openbox > "$OUT/openbox.log" 2>&1 & picom --backend xrender --config /dev/null > /dev/null 2>&1 &
 sound
 shot() { import -window root "$OUT/$1.png"; }
-front() { xdotool search --onlyvisible --name "$1" windowactivate; sleep 0.2; [[ "$(xdotool getactivewindow getwindowname)" =~ $1 ]]; }
+# in front and with the keyboard: the window manager calls a window active long before that
+front() { xdotool search --onlyvisible --name "$1" windowactivate; sleep 0.2; [[ "$(xdotool getwindowfocus getwindowname)" =~ $1 ]]; }
 focus() { until_ 10 front "$1" || bad "no window $1"; sleep 0.2; }
 picture() { local w; w=$(xdotool search --onlyvisible --name "$1" | tail -1); [ -n "$w" ] && import -window "$w" "$OUT/$2.png" || bad "no window $1"; }
 key() { xdotool key --clearmodifiers "$1"; }
@@ -45,12 +46,12 @@ TEXT=$'سلام، می‌خواهم «کتاب‌ها» را در ۲۵ تیر ب
 for round in 1 2 3; do # an error of timing does not show every time
 for layout in us ir us,ir de; do
     setxkbmap "$layout"; field
-    echo "-- $round $layout" >> "$OUT/field.log"; AVATYPE_TRACE=1 "$APP" --type "$TEXT" 2>> "$OUT/field.log"; sleep 0.7
+    "$APP" --type "$TEXT"; sleep 0.7
     is "types on the keyboard $layout" "$(typed)" "$TEXT"; close
 done
 for layout in us ir de; do
     setxkbmap "$layout"; field 0.012 # a busy program, far behind with its keys
-    echo "-- $round $layout" >> "$OUT/field.log"; AVATYPE_TRACE=1 "$APP" --type "$TEXT" 2>> "$OUT/field.log"; sleep 0.7
+    "$APP" --type "$TEXT"; sleep 0.7
     is "types into a slow program on the keyboard $layout" "$(typed)" "$TEXT"; close
 done
 done
