@@ -68,7 +68,8 @@ fi
 if part options; then
 # --- realtime
 conf live=1; run; field
-key ctrl+shift+space; sleep 0.4; paplay "$OUT/en.wav" & sleep 4; shot realtime; early=$(typed); wait $!; sleep 0.5; key ctrl+shift+space; sleep 5
+key ctrl+shift+space; sleep 0.4; (paplay "$OUT/en.wav"; paplay "$OUT/en.wav"; touch "$OUT/spoken") & W=$!
+until_ 12 test -s "$OUT/field.txt"; shot realtime; early=$(typed); [ -e "$OUT/spoken" ] && early=; wait $W; sleep 0.5; key ctrl+shift+space; sleep 5
 has "realtime dictation" "$(typed)" weather today park friends
 [ -n "$early" ] && ok "words came while speaking: $early" || bad "no words while speaking"; close; stop
 
