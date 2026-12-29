@@ -180,6 +180,7 @@ fn wtype(text: &str) -> bool {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
     if desktop.split(':').any(|d| d == "GNOME" || d == "KDE") || !has("wtype") { return false }
     let mut c = Command::new("wtype");
+    c.args(["-s", "120"]); // the first letter is lost if the program has not yet heard of the new keyboard
     for (i, line) in text.split('\n').enumerate() {
         if i > 0 { c.args(["-M", "shift", "-k", "Return", "-m", "shift"]); }
         // what begins with "-" would be taken for an option

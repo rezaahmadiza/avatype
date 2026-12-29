@@ -1,6 +1,7 @@
 #!/bin/bash
 # Uses the program on Wayland: on Sway, and with a stand-in for the portal of GNOME and KDE: wayland.sh program folder
 source "$(dirname "$0")/common.sh"
+exec > >(tee "$OUT/results.txt") 2>&1
 unset DISPLAY; export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman XDG_SESSION_TYPE=wayland
 printf 'xwayland force\noutput HEADLESS-1 resolution 1280x900\nexec env > "%s/sway.env"\n' "$OUT" > "$OUT/sway.conf"
 sway -c "$OUT/sway.conf" > "$OUT/sway.log" 2>&1 & until_ 15 grep -q ^DISPLAY= "$OUT/sway.env"

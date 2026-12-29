@@ -56,7 +56,13 @@ fn call(to: &str, path: &str, iface: &str, method: &str, args: &str) -> Option<V
     }
 }
 unsafe fn report(method: &str, e: *mut GError) {
-    if !e.is_null() { unsafe { eprintln!("{method}: {}", CStr::from_ptr((*e).message).to_string_lossy()); g_error_free(e) } }
+    if e.is_null() { return }
+    unsafe {
+        let s = CStr::from_ptr((*e).message).to_string_lossy();
+        // many desktops do not have all of these: that is no error
+        if !["ServiceUnknown", "UnknownMethod", "UnknownInterface"].iter().any(|k| s.contains(k)) { eprintln!("{method}: {s}") }
+        g_error_free(e);
+    }
 }
 
 type Heard = Box<dyn Fn(V) + Send>;

@@ -43,7 +43,7 @@ window.settings, window.panel, .bubble-text, menu {{ font-family: Vazirmatn, san
 window.bubble {{ background: transparent; }}
 .bubble-text {{ background: #213354; color: #fff; border-radius: 9px; padding: 8px 12px; font-size: 15px; }}
 window.settings, window.panel {{ background: {back}; color: {text}; }}
-window.settings label, window.panel label {{ color: {text}; }}
+.page label, .panel-body label {{ color: {text}; }}
 window.panel {{ background: {card}; }}
 .panel-body {{ padding: 24px; }}
 .panel-body label {{ font-size: 14px; }}
@@ -82,9 +82,9 @@ window.panel {{ background: {card}; }}
 .pick button:hover label {{ color: {accent}; }}
 .pick button.on {{ background: {accent}; }}
 .pick button.on label {{ color: {on_accent}; font-weight: 600; }}
-.card switch {{ background: {dim}; border: none; border-radius: 12px; box-shadow: none; outline-offset: 2px; min-width: 44px; font-size: 0; }}
+.card switch {{ background: {dim}; border: none; border-radius: 12px; box-shadow: none; outline-offset: 2px; font-size: 0; }}
 .card switch:checked {{ background: {accent}; }}
-.card switch slider {{ background: #fff; border: 3px solid transparent; background-clip: padding-box; border-radius: 12px; min-width: 24px; min-height: 24px; box-shadow: none; margin: 0; }}
+.card switch slider {{ background: #fff; border: 3px solid transparent; background-clip: padding-box; border-radius: 12px; min-width: 18px; min-height: 18px; box-shadow: none; margin: 0; }}
 .card switch image {{ color: transparent; }}
 .drop {{ background: {tint}; border: 2px dashed {accent}; border-radius: 14px; padding: 26px; box-shadow: none; text-shadow: none; }}
 .drop .big {{ font-size: 19px; font-weight: 600; }}
