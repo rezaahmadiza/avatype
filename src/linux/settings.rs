@@ -425,7 +425,7 @@ fn build() {
 pub fn rename() { if ui(|_| ()).is_some() { build() } }
 
 pub fn show() {
-    if let Some(w) = ui(|u| u.win) { return unsafe { gtk_window_present(w) } }
+    if let Some(w) = ui(|u| u.win) { return present(w) }
     unsafe {
         let win = gtk_window_new(0);
         class(win, &["settings"]);
@@ -442,7 +442,7 @@ pub fn show() {
         UI.set(Some(Ui { win, list: null_mut(), rows: Vec::new(), page: 0, file: false, idle: true, busy: false }));
         build();
         gtk_widget_show(win);
-        gtk_window_present(win);
+        present(win);
     }
 }
 /// Opens a page, for pictures of the window.

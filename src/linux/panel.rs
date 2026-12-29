@@ -44,7 +44,7 @@ pub fn busy() -> bool { !OPEN.get().is_null() }
 pub fn show(caption: &str, items: &[Item], buttons: &[&str]) -> (usize, Vec<bool>) {
     unsafe {
         if !OPEN.get().is_null() {
-            gtk_window_present(OPEN.get());
+            present(OPEN.get());
             return (0, Vec::new());
         }
         let win = gtk_window_new(0);
@@ -97,7 +97,7 @@ pub fn show(caption: &str, items: &[Item], buttons: &[&str]) -> (usize, Vec<bool
         });
         gtk_widget_show_all(win);
         if !main.is_null() { gtk_widget_grab_focus(main) }
-        gtk_window_present(win);
+        present(win);
         g_main_loop_run(wait);
         gtk_widget_destroy(win);
         g_main_loop_unref(wait);

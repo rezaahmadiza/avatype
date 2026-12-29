@@ -33,12 +33,18 @@ fn keysym(c: char) -> c_ulong {
     }
 }
 
+/// The keys that type nothing. Only those behind the letters: a program that looks for the key of a letter, for a shortcut
+/// of its own, takes the first, and that must stay the real one.
+fn unused(map: Vec<(u8, Vec<c_ulong>)>) -> Vec<(u8, Option<char>, u64)> {
+    map.into_iter().filter(|(code, syms)| *code > 94 && syms.iter().all(|&s| s == 0)).map(|(code, _)| (code, None, 0)).collect()
+}
+
 impl Keyboard {
     fn new() -> Option<Keyboard> {
         let d = unsafe { XOpenDisplay(null()) };
         if d.is_null() { return None }
         let mut k = Keyboard { d, spare: Vec::new(), clock: 0 };
-        k.spare = k.map().into_iter().filter(|(_, syms)| syms.iter().all(|&s| s == 0)).map(|(code, _)| (code, None, 0)).collect();
+        k.spare = unused(k.map());
         if k.spare.is_empty() { unsafe { XCloseDisplay(d) }; return None }
         Some(k)
     }
@@ -66,7 +72,7 @@ impl Keyboard {
             *letter = None;
             syms.iter().all(|&s| s == 0)
         });
-        if self.spare.is_empty() { self.spare = map.into_iter().filter(|(_, s)| s.iter().all(|&s| s == 0)).map(|(code, _)| (code, None, 0)).collect() }
+        if self.spare.is_empty() { self.spare = unused(map) }
     }
 
     /// Neighbours in one call: every call makes all programs read the keyboard again.

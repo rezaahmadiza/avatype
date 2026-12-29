@@ -8,7 +8,7 @@ part() { [ -z "$PART" ] || [ "$PART" == "$1" ]; }
 unset WAYLAND_DISPLAY; export XDG_SESSION_TYPE=x11
 Xvfb :9 -screen 0 1280x900x24 > /dev/null 2>&1 & export DISPLAY=:9
 until_ 10 xdotool getmouselocation
-openbox > /dev/null 2>&1 & picom --backend xrender --config /dev/null > /dev/null 2>&1 &
+openbox > "$OUT/openbox.log" 2>&1 & picom --backend xrender --config /dev/null > /dev/null 2>&1 &
 sound
 shot() { import -window root "$OUT/$1.png"; }
 focus() { timeout 10 xdotool search --onlyvisible --name "$1" windowactivate --sync || bad "no window $1"; }
@@ -123,12 +123,13 @@ printf 'HTTP/2 302 \r\nlocation: https://x\r\ncontent-length: 0\r\n\r\nHTTP/2 20
 SH
 chmod +x "$OUT/shim/curl"; PATH="$OUT/shim:$PATH" "$HOME/.local/bin/avatype" >> "$OUT/avatype.log" 2>&1 & until_ 15 listening; sleep 23
 P=$(pgrep -f "^$HOME/.local/bin/avatype" | head -1)
-xdotool mousemove 632 532 click 3; sleep 0.8; shot update-menu; key Up; sleep 0.2; key Up; sleep 0.2; key Return; sleep 1.2; shot update-question; key Return
+xdotool mousemove 632 532 click 3; sleep 0.8; shot update-menu; key Up; sleep 0.2; key Up; sleep 0.2; key Return; sleep 1.2; shot update-question; is "the question has the keyboard" "$(xdotool getactivewindow getwindowname)" Update; key Return
 until_ 30 bash -c "[ \"\$(sha256sum '$HOME/.local/bin/avatype' | cut -d' ' -f1)\" == $sum ]" && ok "the update is installed" || bad "the update is not installed"
 until_ 20 bash -c "! kill -0 $P" ; until_ 15 listening && ok "the new version runs" || bad "the new version does not run"
 is "settings are kept" "$(grep -c '^x=600' "$CONF")" 1
 "$HOME/.local/bin/avatype" --uninstall; [ ! -e "$HOME/.local/bin/avatype" ] && [ -s "$CONF" ] && not_listening && ok "uninstalled" || bad "uninstall"
 fi
 
+pgrep openbox > /dev/null || echo "openbox has ended: $(tail -3 "$OUT/openbox.log")"
 echo "--- log"; tail -40 "$OUT/avatype.log"; rm -rf "$OUT/release" "$HOME/.cache"; pulseaudio --kill
 exit $FAILED

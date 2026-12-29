@@ -26,7 +26,8 @@ unsafe extern "C" {
     pub fn gtk_window_set_default_icon_from_file(f: Str, e: H) -> c_int;
     pub fn gtk_window_move(w: H, x: c_int, y: c_int);
     pub fn gtk_window_resize(w: H, x: c_int, y: c_int);
-    pub fn gtk_window_present(w: H);
+    pub fn gtk_window_present_with_time(w: H, t: u32);
+    pub fn gtk_widget_realize(w: H);
     pub fn gtk_window_get_focus(w: H) -> H;
     pub fn gtk_widget_show_all(w: H);
     pub fn gtk_widget_show(w: H);
@@ -124,6 +125,7 @@ unsafe extern "C" {
     pub fn gdk_screen_get_rgba_visual(s: H) -> H;
     pub fn gdk_screen_is_composited(s: H) -> c_int;
     pub fn gdk_window_raise(w: H);
+    pub fn gdk_x11_get_server_time(w: H) -> u32;
     pub fn gdk_event_get_root_coords(e: H, x: *mut f64, y: *mut f64) -> c_int;
     pub fn gdk_event_get_button(e: H, b: *mut c_uint) -> c_int;
     pub fn gdk_event_get_keyval(e: H, k: *mut c_uint) -> c_int;
@@ -280,6 +282,15 @@ pub fn every(ms: u32, f: impl FnMut() -> bool + 'static) {
     unsafe extern "C" fn free(d: H) { drop(unsafe { Box::from_raw(d as *mut Again) }) }
     let d = Box::into_raw(Box::new(Box::new(f) as Again));
     unsafe { g_timeout_add_full(0, ms, run, d.cast(), Some(free)) };
+}
+
+/// Brings a window to the front with the keyboard in it. The time tells the window manager that the user asked for it.
+pub fn present(w: H) {
+    unsafe {
+        gtk_widget_add_events(w, 0x10000); // changes of properties: that is how the time is asked for
+        gtk_widget_realize(w);
+        gtk_window_present_with_time(w, gdk_x11_get_server_time(gtk_widget_get_window(w)));
+    }
 }
 
 pub fn class(w: H, names: &[&str]) { for n in names { unsafe { gtk_style_context_add_class(gtk_widget_get_style_context(w), super::c(n).as_ptr()) } } }

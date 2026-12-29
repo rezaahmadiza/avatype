@@ -11,6 +11,7 @@ use crate::shared::{self, HISTORY, HOTKEYS, RETRY, State, TITLE};
 use crate::{about, audio, update};
 use std::cell::{Cell, RefCell};
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -115,7 +116,12 @@ impl App {
     /// Hands over to the new version, which closes this one. Not in the middle of a dictation.
     fn install_update(&mut self) {
         if !self.idle() { return }
-        if let Some(p) = self.installer.take() { let mut c = Command::new(p); c.arg("--update"); super::start(c); }
+        if let Some(p) = self.installer.take() {
+            let _ = std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755));
+            let mut c = Command::new(p);
+            c.arg("--update");
+            if !super::start(c) { later(|| message(t!("به‌روزرسانی انجام نشد.", "The update failed."))) }
+        }
     }
 
     /// A hidden button still shows while it works.
