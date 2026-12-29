@@ -6,17 +6,18 @@
 
 [![آخرین نسخه](https://img.shields.io/github/v/release/rezaahmadiza/avatype?label=version&color=1f63cc)](https://github.com/rezaahmadiza/avatype/releases/latest)
 ![Windows 64-bit](https://img.shields.io/badge/Windows-64--bit-243a63)
+![Linux 64-bit](https://img.shields.io/badge/Linux-64--bit-243a63)
 [![GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-243a63)](LICENSE)
 
 ### [⬇ دانلود AvaType برای ویندوز](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType-Setup.exe)
 
-[نسخهٔ بدون نصب](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType.exe) | [همهٔ نسخه‌ها](https://github.com/rezaahmadiza/avatype/releases)
+[لینوکس](#لینوکس) | [نسخهٔ بدون نصب](https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType.exe) | [همهٔ نسخه‌ها](https://github.com/rezaahmadiza/avatype/releases)
 
 </div>
 
 <div dir="rtl">
 
-**آواتایپ (AvaType)** یک دکمهٔ شناور میکروفون برای ویندوز است. روی آن کلیک کنید، فارسی یا انگلیسی حرف بزنید، و متن همان‌جا که مکان‌نما قرار دارد نوشته می‌شود: Word، مرورگر، تلگرام یا هر برنامهٔ دیگر.
+**آواتایپ (AvaType)** یک دکمهٔ شناور میکروفون برای ویندوز و لینوکس است. روی آن کلیک کنید، فارسی یا انگلیسی حرف بزنید، و متن همان‌جا که مکان‌نما قرار دارد نوشته می‌شود: Word، مرورگر، تلگرام یا هر برنامهٔ دیگر.
 
 - **صدای شما جایی فرستاده نمی‌شود.** تشخیص گفتار روی همین کامپیوتر و بدون اینترنت انجام می‌شود.
 - **رایگان و متن‌باز**، بدون حساب کاربری و بدون نیاز به دسترسی مدیر.
@@ -63,6 +64,25 @@
 <td align="center">منوی راست‌کلیک</td>
 </tr>
 </table>
+
+## لینوکس
+
+برای لینوکس ۶۴ بیتی با GTK 3، مثل اوبونتو ۲۰٫۰۴، دبیان ۱۱، فدورا ۳۲ یا جدیدتر. دسترسی root لازم نیست:
+
+<div dir="ltr">
+
+    curl -fL -o avatype https://github.com/rezaahmadiza/avatype/releases/latest/download/AvaType-Linux-x86_64
+    chmod +x avatype && ./avatype --install
+
+</div>
+
+برنامه اجرا می‌شود و به فهرست برنامه‌ها اضافه می‌شود. همه‌چیز مثل ویندوز است، با این تفاوت‌ها:
+
+- **میزکارهای X11** (مثل Xfce، Cinnamon و MATE): متن مستقیم تایپ می‌شود و کلید میانبر همه‌جا کار می‌کند.
+- **Wayland در GNOME و KDE:** میزکار یک بار می‌پرسد که آواتایپ اجازهٔ زدن کلید دارد یا نه. اگر اجازه بدهید، متن در کلیپ‌بورد قرار می‌گیرد و همان‌جا که مکان‌نما هست چسبانده می‌شود؛ وگرنه در کلیپ‌بورد می‌ماند تا خودتان <kbd>Ctrl</kbd>+<kbd>V</kbd> بزنید. اگر کلید میانبر در میزکار شما کار نکرد، در تنظیمات کیبورد آن یک میانبر با دستور `~/.local/bin/avatype --toggle` بسازید.
+- **Wayland در Sway، Hyprland و مانند آن‌ها:** بستهٔ `wtype` را نصب کنید و یک کلید را به `avatype --toggle` وصل کنید. بستهٔ `wl-clipboard` در همهٔ میزکارهای Wayland توصیه می‌شود.
+- **فایل صوتی** با `ffmpeg` خوانده می‌شود و اگر نصب نباشد با GStreamer.
+- **تنظیمات و واژه‌نامه** در `~/.config/avatype` هستند. حذف برنامه: `~/.local/bin/avatype --uninstall`.
 
 ## راهنمای کامل
 
@@ -136,7 +156,7 @@
 
 نام این برنامه تا نسخهٔ ۱٫۱٫۱ VoiceTyper بود. اگر آن نسخه را دارید، فایل نصب تازه را یک بار از همین صفحه دانلود و اجرا کنید؛ جای نسخهٔ قبلی می‌نشیند و تنظیمات می‌ماند.
 
-حذف: تنظیمات ویندوز ← Apps ← AvaType.
+حذف در ویندوز: تنظیمات ← Apps ← AvaType. حذف در لینوکس: `~/.local/bin/avatype --uninstall`.
 
 </details>
 
@@ -155,6 +175,8 @@
     cargo build --release
     cargo test --release
 
+در لینوکس هم همین است، با بسته‌های `libgtk-3-dev` و `libxtst-dev` (دبیان و اوبونتو). `tests/linux` برنامه را روی میزکارهای واقعی آزمایش می‌کند.
+
 آزمایش بدون میکروفون (`--input` فقط WAV شانزده کیلوهرتز، تک‌کاناله، ۱۶ بیتی می‌گیرد):
 
     avatype --transcribe audio.mp3 fa out.txt
@@ -162,7 +184,7 @@
     avatype --transcribe audio.mp3 fa out.srt srt
     avatype --input in.wav
 
-انتشار نسخهٔ جدید: `version` را در `Cargo.toml` بالا ببرید، تغییرات را commit و push کنید و `release.ps1` را اجرا کنید. برنامه‌های نصب‌شده آن را پیدا می‌کنند.
+انتشار نسخهٔ جدید: `version` را در `Cargo.toml` بالا ببرید، تغییرات را commit و push کنید، صبر کنید تا GitHub Actions نسخهٔ لینوکس را بسازد و آزمایش کند، و `release.ps1` را اجرا کنید. برنامه‌های نصب‌شده آن را پیدا می‌کنند.
 
 `vendor/tinyasr` کد کتابخانه از کامیت `39021c5` است و `models/` مدل‌های بازشدهٔ همان ریپازیتوری.
 
