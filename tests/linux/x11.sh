@@ -15,6 +15,8 @@ focus() { timeout 10 xdotool search --onlyvisible --name "$1" windowactivate --s
 picture() { local w; w=$(xdotool search --onlyvisible --name "$1" | tail -1); [ -n "$w" ] && import -window "$w" "$OUT/$2.png" || bad "no window $1"; }
 key() { xdotool key --clearmodifiers "$1"; }
 field() { rm -f "$OUT/field.txt"; python3 "$HERE/field.py" "$OUT/field.txt" & FIELD=$!; until_ 10 xdotool search --name '^field$'; sleep 0.5; focus '^field$'; }
+# the heights of the program's windows, the tallest last
+heights() { for w in $(xdotool search --onlyvisible --class avatype); do xdotool getwindowgeometry --shell "$w" | sed -n 's/^HEIGHT=//p'; done | sort -n | xargs; }
 typed() { cat "$OUT/field.txt" 2> /dev/null; }
 close() { kill $FIELD; wait $FIELD 2> /dev/null; }
 
@@ -69,9 +71,10 @@ if part options; then
 # --- realtime
 conf live=1; run; field
 key ctrl+shift+space; sleep 0.4; (paplay "$OUT/en.wav"; paplay "$OUT/en.wav"; touch "$OUT/spoken") & W=$!
-until_ 12 test -s "$OUT/field.txt"; shot realtime; early=$(typed); [ -e "$OUT/spoken" ] && early=; wait $W; sleep 0.5; key ctrl+shift+space; sleep 5
+until_ 12 test -s "$OUT/field.txt"; shot realtime; early=$(typed); tall=$(heights); [ -e "$OUT/spoken" ] && early=; wait $W; sleep 0.5; key ctrl+shift+space; sleep 5
 has "realtime dictation" "$(typed)" weather today park friends
-[ -n "$early" ] && ok "words came while speaking: $early" || bad "no words while speaking"; close; stop
+[ -n "$early" ] && ok "words came while speaking: $early" || bad "no words while speaking"
+[[ "$tall" == *" "* && ${tall##* } -lt 100 ]] && ok "the text panel is small: $tall" || bad "the button and a small text panel: $tall"; close; stop
 
 # --- the other microphone setting, and a hidden button
 conf mic=TestMic hidden=1; run; field

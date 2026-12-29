@@ -42,7 +42,11 @@ impl Bubble {
         self.shown = s.into();
         unsafe {
             gtk_label_set_text(self.label, super::c(s).as_ptr());
+            // a label that may wrap asks for the height of its narrowest form: hold it at the width it likes
             let mut n = [0; 2];
+            gtk_widget_set_size_request(self.label, -1, -1);
+            gtk_widget_get_preferred_size(self.label, null_mut(), &mut n);
+            gtk_widget_set_size_request(self.label, n[0], -1);
             gtk_widget_get_preferred_size(self.win, null_mut(), &mut n);
             gtk_window_resize(self.win, n[0], n[1]);
             let x = (at.x + (at.w - n[0]) / 2).min(area.x + area.w - n[0] - 4).max(area.x + 4);
