@@ -4,14 +4,14 @@
 use super::ffi::*;
 use super::{has, portal, wayland};
 use crate::lang::t;
-use std::ffi::{c_int, c_uint, c_ulong};
+use std::ffi::{c_int, c_long, c_uint, c_ulong};
 use std::io::Write;
 use std::process::{Command, Stdio};
-use std::ptr::null;
+use std::ptr::{null, null_mut};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// Time for programs to learn of new letters, or to read the keys they were sent.
+/// Time to learn of new letters, or to read the keys that were sent, for programs that do not tell when they have.
 const SETTLE: Duration = Duration::from_millis(120);
 
 fn sleep(ms: u64) { std::thread::sleep(Duration::from_millis(ms)) }
@@ -41,7 +41,8 @@ fn unused(map: Vec<(u8, Vec<c_ulong>)>) -> Vec<(u8, Option<char>, u64)> {
 
 impl Keyboard {
     fn new() -> Option<Keyboard> {
-        let d = unsafe { XOpenDisplay(null()) };
+        // a window may close while we ask it something: that must not end the program
+        let d = unsafe { XSetErrorHandler(Some(super::keys::error)); XOpenDisplay(null()) };
         if d.is_null() { return None }
         let mut k = Keyboard { d, spare: Vec::new(), clock: 0 };
         k.spare = unused(k.map());
@@ -85,6 +86,45 @@ impl Keyboard {
         unsafe { XSync(self.d, 0) };
     }
 
+    /// A list of windows or names that a window has.
+    fn property(&self, window: c_ulong, name: c_ulong) -> Vec<c_ulong> {
+        unsafe {
+            let (mut ty, mut format, mut n, mut left, mut p) = (0, 0, 0, 0, null_mut());
+            if XGetWindowProperty(self.d, window, name, 0, 64, 0, 0, &mut ty, &mut format, &mut n, &mut left, &mut p) != 0 || p.is_null() { return Vec::new() }
+            let v = if format == 32 { std::slice::from_raw_parts(p as *const c_ulong, n as usize).to_vec() } else { Vec::new() };
+            XFree(p);
+            v
+        }
+    }
+
+    /// Waits until the window in front has read all that was sent to it. Window managers ask the same way whether a program
+    /// still answers: the question stands in line behind the keys. Programs that do not take part just get some time.
+    fn caught_up(&mut self, otherwise: Duration) {
+        unsafe {
+            let atom = |n: &std::ffi::CStr| XInternAtom(self.d, n.as_ptr(), 0);
+            let (ping, protocols, root) = (atom(c"_NET_WM_PING"), atom(c"WM_PROTOCOLS"), XDefaultRootWindow(self.d));
+            let window = self.property(root, atom(c"_NET_ACTIVE_WINDOW")).first().copied().unwrap_or(0);
+            if window == 0 || !self.property(window, protocols).contains(&ping) { return std::thread::sleep(otherwise) }
+            self.clock += 1;
+            let stamp = self.clock as c_long;
+            XSelectInput(self.d, root, 1 << 19); // the answer goes to the root window
+            let mut e: XEvent = std::mem::zeroed();
+            e.client = XClientMessageEvent { ty: 33, serial: 0, send_event: 1, display: self.d, window, message: protocols, format: 32, data: [ping as c_long, stamp, window as c_long, 0, 0] };
+            XSendEvent(self.d, window, 0, 0, &mut e);
+            XFlush(self.d);
+            let until = Instant::now() + Duration::from_secs(4);
+            'wait: while Instant::now() < until {
+                while XPending(self.d) > 0 {
+                    XNextEvent(self.d, &mut e);
+                    if e.ty == 33 && e.client.message == protocols && e.client.data[0] == ping as c_long && e.client.data[1] == stamp { break 'wait }
+                }
+                sleep(2);
+            }
+            XSelectInput(self.d, root, 0);
+            XSync(self.d, 1);
+        }
+    }
+
     /// Gives keys to these letters, at most as many as there are keys.
     fn learn(&mut self, need: &[char]) {
         let missing: Vec<char> = need.iter().copied().filter(|c| !self.spare.iter().any(|s| s.1 == Some(*c))).collect();
@@ -92,7 +132,7 @@ impl Keyboard {
         let mut free: Vec<usize> = (0..self.spare.len()).filter(|&i| self.spare[i].1.is_none_or(|l| !need.contains(&l))).collect();
         free.sort_by_key(|&i| (self.spare[i].2, self.spare[i].1.is_some())); // the longest unused first
         // a key about to change must have been read by now
-        if missing.iter().zip(&free).any(|(_, &i)| self.spare[i].2 > 0) { std::thread::sleep(SETTLE) }
+        if missing.iter().zip(&free).any(|(_, &i)| self.spare[i].2 > 0) { self.caught_up(SETTLE * 2) }
         let mut keys = Vec::new();
         for (&c, &i) in missing.iter().zip(&free) {
             keys.push((self.spare[i].0, keysym(c)));
@@ -101,7 +141,7 @@ impl Keyboard {
         // the more changes, the longer the programs and the window manager are busy with them
         let wait = SETTLE + Duration::from_millis(8) * keys.len() as u32;
         self.set(keys);
-        std::thread::sleep(wait);
+        self.caught_up(wait);
     }
 
     fn press(&self, code: u8, down: bool) { unsafe { XTestFakeKeyEvent(self.d, code as c_uint, down as c_int, 0) }; }
@@ -169,7 +209,8 @@ pub fn warm(persian: bool) {
 
 /// Gives the keys back. For the end of the program.
 pub fn restore() {
-    if let Ok(mut k) = KEYBOARD.lock() && let Some(k) = k.take() {
+    if let Ok(mut k) = KEYBOARD.lock() && let Some(mut k) = k.take() {
+        if k.spare.iter().any(|s| s.2 > 0) { k.caught_up(SETTLE) } // the last text may still be on its way
         k.set(k.spare.iter().filter(|s| s.1.is_some()).map(|s| (s.0, 0)).collect());
         unsafe { XCloseDisplay(k.d) };
     }

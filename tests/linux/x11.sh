@@ -14,7 +14,7 @@ shot() { import -window root "$OUT/$1.png"; }
 focus() { timeout 10 xdotool search --onlyvisible --name "$1" windowactivate --sync || bad "no window $1"; }
 picture() { local w; w=$(xdotool search --onlyvisible --name "$1" | tail -1); [ -n "$w" ] && import -window "$w" "$OUT/$2.png" || bad "no window $1"; }
 key() { xdotool key --clearmodifiers "$1"; }
-field() { rm -f "$OUT/field.txt"; python3 "$HERE/field.py" "$OUT/field.txt" & FIELD=$!; until_ 10 xdotool search --name '^field$'; sleep 0.5; focus '^field$'; }
+field() { rm -f "$OUT/field.txt"; python3 "$HERE/field.py" "$OUT/field.txt" ${1:-} & FIELD=$!; until_ 10 xdotool search --name '^field$'; sleep 0.5; focus '^field$'; }
 # the heights of the program's windows, the tallest last
 heights() { for w in $(xdotool search --onlyvisible --class avatype); do xdotool getwindowgeometry --shell "$w" | sed -n 's/^HEIGHT=//p'; done | sort -n | xargs; }
 typed() { cat "$OUT/field.txt" 2> /dev/null; }
@@ -45,6 +45,11 @@ for layout in us ir us,ir de; do
     setxkbmap "$layout"; field
     "$APP" --type "$TEXT"; sleep 0.7
     is "types on the keyboard $layout" "$(typed)" "$TEXT"; close
+done
+for layout in us ir de; do
+    setxkbmap "$layout"; field 0.012 # a busy program, far behind with its keys
+    "$APP" --type "$TEXT"; sleep 0.7
+    is "types into a slow program on the keyboard $layout" "$(typed)" "$TEXT"; close
 done
 setxkbmap us; field; key Caps_Lock; "$APP" --type "Hello abc"; sleep 0.5; is "types with Caps Lock on" "$(typed)" "Hello abc"; key Caps_Lock; close
 xterm -u8 -e "cat > '$OUT/xterm.txt'" & until_ 10 xdotool search --class xterm; sleep 1

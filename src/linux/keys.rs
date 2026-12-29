@@ -18,7 +18,7 @@ thread_local!(static GRAB: RefCell<Option<Grab>> = const { RefCell::new(None) })
 static FAILED: AtomicBool = AtomicBool::new(false);
 
 /// X11 ends the program at any error unless told otherwise. One is expected: the key is taken.
-unsafe extern "C" fn error(_: H, _: H) -> c_int { FAILED.store(true, Relaxed); 0 }
+pub unsafe extern "C" fn error(_: H, _: H) -> c_int { FAILED.store(true, Relaxed); 0 }
 
 unsafe extern "C" fn ready(_: c_int, _: c_int, _: H) -> c_int {
     let mut pressed = false;

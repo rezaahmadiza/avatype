@@ -211,7 +211,10 @@ unsafe extern "C" {
     pub ty: c_int, pub serial: c_ulong, pub sent: c_int, pub display: H, pub window: c_ulong, pub root: c_ulong, pub sub: c_ulong, pub time: c_ulong,
     pub x: c_int, pub y: c_int, pub xr: c_int, pub yr: c_int, pub state: c_uint, pub keycode: c_uint, pub same: c_int,
 }
-#[repr(C)] pub union XEvent { pub ty: c_int, pub key: std::mem::ManuallyDrop<XKeyEvent>, pad: [c_long; 24] }
+#[repr(C)] #[derive(Clone, Copy)] pub struct XClientMessageEvent {
+    pub ty: c_int, pub serial: c_ulong, pub send_event: c_int, pub display: H, pub window: c_ulong, pub message: c_ulong, pub format: c_int, pub data: [c_long; 5],
+}
+#[repr(C)] pub union XEvent { pub ty: c_int, pub client: XClientMessageEvent, pub key: std::mem::ManuallyDrop<XKeyEvent>, pad: [c_long; 24] }
 #[link(name = "X11")]
 unsafe extern "C" {
     pub fn XOpenDisplay(n: Str) -> H;
@@ -222,6 +225,10 @@ unsafe extern "C" {
     pub fn XSync(d: H, discard: c_int) -> c_int;
     pub fn XFlush(d: H) -> c_int;
     pub fn XFree(p: H) -> c_int;
+    pub fn XInternAtom(d: H, n: Str, exists: c_int) -> c_ulong;
+    pub fn XSelectInput(d: H, w: c_ulong, mask: c_long) -> c_int;
+    pub fn XSendEvent(d: H, w: c_ulong, up: c_int, mask: c_long, e: *mut XEvent) -> c_int;
+    pub fn XGetWindowProperty(d: H, w: c_ulong, name: c_ulong, from: c_long, n: c_long, delete: c_int, ty: c_ulong, got: *mut c_ulong, format: *mut c_int, count: *mut c_ulong, left: *mut c_ulong, p: *mut H) -> c_int;
     pub fn XPending(d: H) -> c_int;
     pub fn XNextEvent(d: H, e: *mut XEvent) -> c_int;
     pub fn XKeysymToKeycode(d: H, k: c_ulong) -> u8;
