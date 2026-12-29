@@ -13,21 +13,16 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    container: ubuntu:20.04
+    container: rust:1-bullseye # Debian 11: glibc 2.31, as Ubuntu 20.04
     steps:
       - name: Packages
         timeout-minutes: 6
         run: |
-          # a mirror sometimes stops answering
-          sed -i 's#http://\(archive\|security\).ubuntu.com#http://azure.archive.ubuntu.com#' /etc/apt/sources.list
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\n' > /etc/apt/apt.conf.d/99retry
-          for i in 1 2 3; do timeout 60 apt-get update -q && break; done
-          DEBIAN_FRONTEND=noninteractive timeout 240 apt-get install -qy --no-install-recommends ca-certificates curl git gcc libc6-dev libgtk-3-dev libxtst-dev
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::Check-Valid-Until "false";\n' > /etc/apt/apt.conf.d/99retry
+          get() { timeout 60 apt-get update -q && DEBIAN_FRONTEND=noninteractive timeout 120 apt-get install -qy --no-install-recommends libgtk-3-dev libxtst-dev; }
+          # Debian moves old systems to its archive one day
+          get || { printf 'deb http://archive.debian.org/debian bullseye main\n' > /etc/apt/sources.list; rm -f /etc/apt/sources.list.d/*; get; }
       - uses: actions/checkout@v5
-      - name: Rust
-        run: |
-          curl --proto '=https' -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: cargo test --release
       - run: cargo build --release
       - run: cp target/release/avatype AvaType-Linux-x86_64 && ls -l AvaType-Linux-x86_64 && ldd --version | head -1
@@ -52,7 +47,7 @@ jobs:
         run: |
           printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/99retry
           for i in 1 2 3; do sudo timeout 60 apt-get update -q && break; done
-          sudo timeout 240 apt-get install -qy --no-install-recommends libgtk-3-0 libxtst6 xvfb openbox picom xdotool x11-xkb-utils xterm imagemagick pulseaudio pulseaudio-utils libttspico-utils espeak-ng ffmpeg gstreamer1.0-plugins-base gstreamer1.0-plugins-good python3-gi gir1.2-gtk-3.0 python3-dbus adwaita-icon-theme dbus-x11 sway wtype wl-clipboard xwayland foot
+          for i in 1 2; do sudo timeout 160 apt-get install -qy --no-install-recommends libgtk-3-0 libxtst6 xvfb openbox picom xdotool x11-xkb-utils xterm imagemagick pulseaudio pulseaudio-utils libttspico-utils espeak-ng ffmpeg gstreamer1.0-plugins-base gstreamer1.0-plugins-good python3-gi gir1.2-gtk-3.0 python3-dbus adwaita-icon-theme dbus-x11 sway wtype wl-clipboard xwayland foot && break; done
       - run: chmod +x AvaType-Linux-x86_64 && dbus-run-session -- bash -c 'bash "tests/linux/$1" ./AvaType-Linux-x86_64 out $2' _ ${{ matrix.test }}
         timeout-minutes: 5
       - uses: actions/upload-artifact@v4
