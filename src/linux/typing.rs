@@ -103,8 +103,16 @@ impl Keyboard {
         unsafe {
             let atom = |n: &std::ffi::CStr| XInternAtom(self.d, n.as_ptr(), 0);
             let (ping, protocols, root) = (atom(c"_NET_WM_PING"), atom(c"WM_PROTOCOLS"), XDefaultRootWindow(self.d));
-            let window = self.property(root, atom(c"_NET_ACTIVE_WINDOW")).first().copied().unwrap_or(0);
-            if window == 0 || !self.property(window, protocols).contains(&ping) { return std::thread::sleep(otherwise) }
+            // the keyboard may be with a part of the window; the window manager's word on it can come late
+            let (mut window, mut revert) = (0, 0);
+            XGetInputFocus(self.d, &mut window, &mut revert);
+            while window > 1 && window != root && !self.property(window, protocols).contains(&ping) {
+                let (mut top, mut parent, mut children, mut n) = (0, 0, null_mut(), 0);
+                if XQueryTree(self.d, window, &mut top, &mut parent, &mut children, &mut n) == 0 { parent = 0 }
+                if !children.is_null() { XFree(children.cast()); }
+                window = parent;
+            }
+            if window <= 1 || window == root { return std::thread::sleep(otherwise) }
             self.clock += 1;
             let stamp = self.clock as c_long;
             XSelectInput(self.d, root, 1 << 19); // the answer goes to the root window

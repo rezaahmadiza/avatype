@@ -11,10 +11,11 @@ until_ 10 xdotool getmouselocation
 openbox > "$OUT/openbox.log" 2>&1 & picom --backend xrender --config /dev/null > /dev/null 2>&1 &
 sound
 shot() { import -window root "$OUT/$1.png"; }
-focus() { timeout 10 xdotool search --onlyvisible --name "$1" windowactivate --sync || bad "no window $1"; }
+front() { xdotool search --onlyvisible --name "$1" windowactivate; sleep 0.2; [[ "$(xdotool getactivewindow getwindowname)" =~ $1 ]]; }
+focus() { until_ 10 front "$1" || bad "no window $1"; sleep 0.2; }
 picture() { local w; w=$(xdotool search --onlyvisible --name "$1" | tail -1); [ -n "$w" ] && import -window "$w" "$OUT/$2.png" || bad "no window $1"; }
 key() { xdotool key --clearmodifiers "$1"; }
-field() { rm -f "$OUT/field.txt"; python3 "$HERE/field.py" "$OUT/field.txt" ${1:-} & FIELD=$!; until_ 10 xdotool search --name '^field$'; sleep 0.5; focus '^field$'; }
+field() { rm -f "$OUT/field.txt"; python3 "$HERE/field.py" "$OUT/field.txt" ${1:-} & FIELD=$!; focus '^field$'; }
 # the heights of the program's windows, the tallest last
 heights() { for w in $(xdotool search --onlyvisible --class avatype); do xdotool getwindowgeometry --shell "$w" | sed -n 's/^HEIGHT=//p'; done | sort -n | xargs; }
 typed() { cat "$OUT/field.txt" 2> /dev/null; }
@@ -41,6 +42,7 @@ fi
 if part typing; then
 # --- typing, on several keyboards
 TEXT=$'سلام، می‌خواهم «کتاب‌ها» را در ۲۵ تیر بخوانم؛ خوب است؟\nHello, World! It costs $5 & 10% (OK) - پژگچ ئأؤإ'
+for round in 1 2 3; do # an error of timing does not show every time
 for layout in us ir us,ir de; do
     setxkbmap "$layout"; field
     "$APP" --type "$TEXT"; sleep 0.7
@@ -51,8 +53,9 @@ for layout in us ir de; do
     "$APP" --type "$TEXT"; sleep 0.7
     is "types into a slow program on the keyboard $layout" "$(typed)" "$TEXT"; close
 done
+done
 setxkbmap us; field; key Caps_Lock; "$APP" --type "Hello abc"; sleep 0.5; is "types with Caps Lock on" "$(typed)" "Hello abc"; key Caps_Lock; close
-xterm -u8 -e "cat > '$OUT/xterm.txt'" & until_ 10 xdotool search --class xterm; sleep 1
+xterm -u8 -T term -e "cat > '$OUT/xterm.txt'" & focus '^term$'; sleep 0.5
 "$APP" --type $'سلام abc'; sleep 0.5; key Return; sleep 0.2; key ctrl+d; sleep 0.5; is "types in a terminal" "$(cat "$OUT/xterm.txt")" "سلام abc"
 fi
 

@@ -225,6 +225,8 @@ unsafe extern "C" {
     pub fn XSync(d: H, discard: c_int) -> c_int;
     pub fn XFlush(d: H) -> c_int;
     pub fn XFree(p: H) -> c_int;
+    pub fn XGetInputFocus(d: H, w: *mut c_ulong, revert: *mut c_int) -> c_int;
+    pub fn XQueryTree(d: H, w: c_ulong, root: *mut c_ulong, parent: *mut c_ulong, children: *mut *mut c_ulong, n: *mut c_uint) -> c_int;
     pub fn XInternAtom(d: H, n: Str, exists: c_int) -> c_ulong;
     pub fn XSelectInput(d: H, w: c_ulong, mask: c_long) -> c_int;
     pub fn XSendEvent(d: H, w: c_ulong, up: c_int, mask: c_long, e: *mut XEvent) -> c_int;
