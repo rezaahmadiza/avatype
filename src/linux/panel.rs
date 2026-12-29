@@ -78,13 +78,14 @@ pub fn show(caption: &str, items: &[Item], buttons: &[&str]) -> (usize, Vec<bool
         let (answer, wait) = (Rc::new(Cell::new(0)), g_main_loop_new(null_mut(), 0));
         let row = gtk_box_new(0, 10);
         gtk_widget_set_halign(row, 2);
+        let mut main = null_mut();
         for (i, s) in buttons.iter().enumerate() {
             let b = gtk_button_new_with_label(c(s).as_ptr());
             class(b, if i == 0 { &["btn", "main"] } else { &["btn"] });
             let answer = answer.clone();
             on(b, "clicked", move || { answer.set(i + 1); g_main_loop_quit(wait) });
             gtk_box_pack_start(row, b, 0, 0, 0);
-            if i == 0 { gtk_widget_grab_focus(b) }
+            if i == 0 { main = b }
         }
         gtk_box_pack_start(all, row, 0, 0, 6);
         on_event(win, "delete-event", move |_| { g_main_loop_quit(wait); true });
@@ -95,6 +96,7 @@ pub fn show(caption: &str, items: &[Item], buttons: &[&str]) -> (usize, Vec<bool
             k == 0xFF1B
         });
         gtk_widget_show_all(win);
+        if !main.is_null() { gtk_widget_grab_focus(main) }
         gtk_window_present(win);
         g_main_loop_run(wait);
         gtk_widget_destroy(win);

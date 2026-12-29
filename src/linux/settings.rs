@@ -65,7 +65,7 @@ window.panel {{ background: {card}; }}
 .card .icon {{ background: {tint}; border-radius: 10px; min-width: 38px; min-height: 38px; }}
 .card .icon image {{ color: {accent}; }}
 .card .strong, .section {{ font-weight: 600; font-size: 14px; }}
-.card .small, .note {{ color: {dim}; font-size: 12px; }}
+.card .small, .page .note {{ color: {dim}; font-size: 12px; }}
 .off {{ opacity: 0.55; }}
 .hero {{ background: linear-gradient(to right, {hero0}, {hero1}); border-radius: 14px; padding: 14px 18px; }}
 .hero label {{ color: #fff; }}

@@ -196,7 +196,7 @@ pub fn rows(s: &State, page: usize) -> Vec<Row> {
             Toggle('\u{E7E8}', at_start(), t!("برنامه همیشه آمادهٔ کار باشد", "So that it is always ready"), s.auto, 3, true),
         ],
         1 => vec![
-            Button('\u{E720}', t!("میکروفون", "Microphone").into(), tf!("اگر وصل نباشد، {} به کار می‌رود", "If it is not connected: {}", default_mic()), if c.mic.is_empty() { default_mic().into() } else { c.mic.clone() }, Act::Mics, false, s.idle),
+            Button('\u{E720}', t!("میکروفون", "Microphone").into(), if cfg!(windows) { t!("اگر وصل نباشد، پیش‌فرض ویندوز به کار می‌رود", "If it is not connected, the Windows default is used") } else { t!("اگر وصل نباشد، پیش‌فرض سیستم به کار می‌رود", "If it is not connected, the system default is used") }.into(), if c.mic.is_empty() { default_mic().into() } else { c.mic.clone() }, Act::Mics, false, s.idle),
             Toggle('\u{E945}', t!("تایپ همزمان با حرف زدن", "Type while I speak"), t!("حالت عادی کمی دقیق‌تر است", "Typing at the end is a little more accurate"), c.live, 5, s.idle),
             Section(t!("پردازش متن", "Text processing")),
             Toggle('\u{E8BD}', t!("فرمان‌های صوتی", "Voice commands"), t!("با گفتن نقطه، ویرگول، علامت سؤال، خط بعد", "Say comma, full stop, question mark, new line"), c.rules.commands, 8, s.idle),

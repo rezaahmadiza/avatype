@@ -11,7 +11,7 @@ until_ 10 xdotool getmouselocation
 openbox > /dev/null 2>&1 & picom --backend xrender --config /dev/null > /dev/null 2>&1 &
 sound
 shot() { import -window root "$OUT/$1.png"; }
-focus() { timeout 3 xdotool search --onlyvisible --name "$1" windowactivate --sync || bad "no window $1"; }
+focus() { timeout 10 xdotool search --onlyvisible --name "$1" windowactivate --sync || bad "no window $1"; }
 picture() { local w; w=$(xdotool search --onlyvisible --name "$1" | tail -1); [ -n "$w" ] && import -window "$w" "$OUT/$2.png" || bad "no window $1"; }
 key() { xdotool key --clearmodifiers "$1"; }
 field() { rm -f "$OUT/field.txt"; python3 "$HERE/field.py" "$OUT/field.txt" & FIELD=$!; until_ 10 xdotool search --name '^field$'; sleep 0.5; focus '^field$'; }

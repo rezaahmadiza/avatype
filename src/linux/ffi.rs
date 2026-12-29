@@ -14,7 +14,6 @@ pub type Str = *const c_char;
 unsafe extern "C" {
     pub fn gtk_init_check(argc: H, argv: H) -> c_int;
     pub fn gtk_main();
-    pub fn gtk_main_quit();
     pub fn gtk_widget_set_default_direction(d: c_int);
     pub fn gtk_window_new(ty: c_int) -> H;
     pub fn gtk_window_set_title(w: H, t: Str);

@@ -407,7 +407,13 @@ pub fn hide_or_show() {
     });
 }
 
-fn quit() { unsafe { gtk_main_quit() } }
+/// The end, also in the middle of a question or while the recognizer is at work.
+fn quit() -> ! {
+    app(|a| a.stop.store(true, Relaxed));
+    let _ = std::fs::remove_file(socket());
+    typing::restore();
+    std::process::exit(0)
+}
 
 fn socket() -> PathBuf {
     match std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_dir()) {
@@ -567,10 +573,7 @@ pub fn main(args: Vec<String>) {
         }
         if wayland() { std::thread::spawn(portal::prepare); }
         if has("--toggle") { later(|| { app(App::toggle); }) }
+        if !wayland() { std::thread::spawn(move || typing::warm(lang == Lang::Fa)); }
         gtk_main();
-        app(|a| a.stop.store(true, Relaxed));
-        let _ = std::fs::remove_file(socket());
-        typing::restore();
-        std::process::exit(0); // the recognizer may still be at work
     }
 }

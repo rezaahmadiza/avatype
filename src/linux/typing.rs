@@ -69,7 +69,34 @@ impl Keyboard {
         if self.spare.is_empty() { self.spare = map.into_iter().filter(|(_, s)| s.iter().all(|&s| s == 0)).map(|(code, _)| (code, None, 0)).collect() }
     }
 
-    fn set(&self, code: u8, sym: c_ulong) { unsafe { XChangeKeyboardMapping(self.d, code as c_int, 2, [sym, sym].as_ptr(), 1) }; }
+    /// Neighbours in one call: every call makes all programs read the keyboard again.
+    fn set(&self, mut keys: Vec<(u8, c_ulong)>) {
+        keys.sort();
+        for run in keys.chunk_by(|a, b| a.0 + 1 == b.0) {
+            let syms: Vec<c_ulong> = run.iter().flat_map(|k| [k.1, k.1]).collect();
+            unsafe { XChangeKeyboardMapping(self.d, run[0].0 as c_int, 2, syms.as_ptr(), run.len() as c_int) };
+        }
+        unsafe { XSync(self.d, 0) };
+    }
+
+    /// Gives keys to these letters, at most as many as there are keys.
+    fn learn(&mut self, need: &[char]) {
+        let missing: Vec<char> = need.iter().copied().filter(|c| !self.spare.iter().any(|s| s.1 == Some(*c))).collect();
+        if missing.is_empty() { return }
+        let mut free: Vec<usize> = (0..self.spare.len()).filter(|&i| self.spare[i].1.is_none_or(|l| !need.contains(&l))).collect();
+        free.sort_by_key(|&i| (self.spare[i].2, self.spare[i].1.is_some())); // the longest unused first
+        // a key about to change must have been read by now
+        if missing.iter().zip(&free).any(|(_, &i)| self.spare[i].2 > 0) { std::thread::sleep(SETTLE) }
+        let mut keys = Vec::new();
+        for (&c, &i) in missing.iter().zip(&free) {
+            keys.push((self.spare[i].0, keysym(c)));
+            self.spare[i].1 = Some(c);
+        }
+        // the more changes, the longer the programs and the window manager are busy with them
+        let wait = SETTLE + Duration::from_millis(8) * keys.len() as u32;
+        self.set(keys);
+        std::thread::sleep(wait);
+    }
 
     fn press(&self, code: u8, down: bool) { unsafe { XTestFakeKeyEvent(self.d, code as c_uint, down as c_int, 0) }; }
 
@@ -100,20 +127,7 @@ impl Keyboard {
                     if c != '\n' && !need.contains(&c) { if need.len() == self.spare.len() { return false } need.push(c) }
                     true
                 }).count();
-                let missing: Vec<char> = need.iter().copied().filter(|c| !self.spare.iter().any(|s| s.1 == Some(*c))).collect();
-                if !missing.is_empty() {
-                    XSync(self.d, 0);
-                    let mut free: Vec<usize> = (0..self.spare.len()).filter(|&i| self.spare[i].1.is_none_or(|l| !need.contains(&l))).collect();
-                    free.sort_by_key(|&i| self.spare[i].2); // the longest unused first
-                    // a key about to change must have been read by now
-                    if missing.iter().zip(&free).any(|(_, &i)| self.spare[i].2 > 0) { std::thread::sleep(SETTLE) }
-                    for (&c, &i) in missing.iter().zip(&free) {
-                        self.set(self.spare[i].0, keysym(c));
-                        self.spare[i].1 = Some(c);
-                    }
-                    XSync(self.d, 0);
-                    std::thread::sleep(SETTLE);
-                }
+                self.learn(&need);
                 for &c in &rest[..n] {
                     if c == '\n' {
                         // Shift+Enter: a new line everywhere, where Enter alone would send a chat message
@@ -139,11 +153,19 @@ impl Keyboard {
     }
 }
 
+/// Learns the usual letters before the first text, when nobody waits for it. On X11.
+pub fn warm(persian: bool) {
+    let usual = if persian { " ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهیآئ\u{200C}.،؟؛:" } else { " etaoinshrdlucmfwypvbgkjqxz.,?'ITAWH" };
+    let Ok(mut k) = KEYBOARD.lock() else { return };
+    if k.is_none() { *k = Keyboard::new() }
+    if let Some(k) = &mut *k { let n = k.spare.len(); k.learn(&usual.chars().take(n).collect::<Vec<_>>()) }
+}
+
 /// Gives the keys back. For the end of the program.
 pub fn restore() {
     if let Ok(mut k) = KEYBOARD.lock() && let Some(k) = k.take() {
-        for s in &k.spare { if s.1.is_some() { k.set(s.0, 0) } }
-        unsafe { XSync(k.d, 0); XCloseDisplay(k.d); }
+        k.set(k.spare.iter().filter(|s| s.1.is_some()).map(|s| (s.0, 0)).collect());
+        unsafe { XCloseDisplay(k.d) };
     }
 }
 
