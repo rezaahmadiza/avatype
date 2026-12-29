@@ -112,6 +112,8 @@ impl Keyboard {
                 if !children.is_null() { XFree(children.cast()); }
                 window = parent;
             }
+            let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() % 1000_000;
+            if std::env::var_os("AVATYPE_TRACE").is_some() { let (mut w, mut r) = (0, 0); XGetInputFocus(self.d, &mut w, &mut r); eprintln!("{} focus {w:x} asks {window:x} spare {}", now(), self.spare.len()) }
             if window <= 1 || window == root { return std::thread::sleep(otherwise) }
             self.clock += 1;
             let stamp = self.clock as c_long;
@@ -128,6 +130,7 @@ impl Keyboard {
                 }
                 sleep(2);
             }
+            if std::env::var_os("AVATYPE_TRACE").is_some() { eprintln!("{} answered", now()) }
             XSelectInput(self.d, root, 0);
             XSync(self.d, 1);
         }

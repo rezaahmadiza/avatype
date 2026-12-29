@@ -45,12 +45,12 @@ TEXT=$'سلام، می‌خواهم «کتاب‌ها» را در ۲۵ تیر ب
 for round in 1 2 3; do # an error of timing does not show every time
 for layout in us ir us,ir de; do
     setxkbmap "$layout"; field
-    "$APP" --type "$TEXT"; sleep 0.7
+    echo "-- $round $layout" >> "$OUT/field.log"; AVATYPE_TRACE=1 "$APP" --type "$TEXT" 2>> "$OUT/field.log"; sleep 0.7
     is "types on the keyboard $layout" "$(typed)" "$TEXT"; close
 done
 for layout in us ir de; do
     setxkbmap "$layout"; field 0.012 # a busy program, far behind with its keys
-    "$APP" --type "$TEXT"; sleep 0.7
+    echo "-- $round $layout" >> "$OUT/field.log"; AVATYPE_TRACE=1 "$APP" --type "$TEXT" 2>> "$OUT/field.log"; sleep 0.7
     is "types into a slow program on the keyboard $layout" "$(typed)" "$TEXT"; close
 done
 done
